@@ -489,6 +489,115 @@ h1, h2, h3, h4, .brand-font {
   }
 }
 
+/* Job Monitor Helpers */
+@keyframes pulse-dot {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.85);
+  }
+}
+
+.pulse-dot {
+  animation: pulse-dot 1.4s ease-in-out infinite;
+}
+
+@keyframes progress-flow {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 200% 50%;
+  }
+}
+
+.progress-bar-active {
+  background: linear-gradient(90deg, #1F4E3D 0%, #B87314 50%, #1F4E3D 100%);
+  background-size: 200% 100%;
+  animation: progress-flow 2.2s linear infinite;
+}
+
+.jobs-filter-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  background-color: var(--bg-inset);
+  border: 1px solid var(--border-hairline);
+  border-radius: 10px;
+  flex-wrap: wrap;
+}
+
+.jobs-filter-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.jobs-filter-tab:hover {
+  color: var(--text-ink);
+  background-color: rgba(255, 255, 255, 0.5);
+}
+
+.jobs-filter-tab.active {
+  background-color: var(--bg-elevated);
+  color: var(--accent-forest);
+  border-color: var(--border-hairline);
+  box-shadow: var(--shadow-sm);
+}
+
+.jobs-filter-tab:focus-visible {
+  outline: 2px solid var(--accent-forest);
+  outline-offset: 2px;
+}
+
+.jobs-telemetry-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.jobs-telemetry-tile {
+  background-color: var(--bg-canvas);
+  border: 1px solid var(--border-hairline);
+  border-radius: 8px;
+  padding: 11px 12px;
+  min-width: 0;
+}
+
+.jobs-stage-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 1120px) {
+  .jobs-telemetry-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .jobs-telemetry-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .jobs-stage-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 /* Scrollbars */
 ::-webkit-scrollbar {
   width: 7px;
