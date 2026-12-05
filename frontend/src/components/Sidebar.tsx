@@ -3,46 +3,111 @@ import { NavLink } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { LayoutDashboard, UploadCloud, Cpu, AlertTriangle, FileText, Settings, Users } from 'lucide-react';
 
+interface NavItem {
+  to: string;
+  label: string;
+  icon: React.ComponentType<{ style?: React.CSSProperties }>;
+  roles: Array<'TRAFFIC_OPERATOR' | 'ADMINISTRATOR' | 'GOVERNMENT_AUTHORITY'>;
+}
+
+interface NavGroup {
+  section: string;
+  items: NavItem[];
+}
+
+const NAV_GROUPS: NavGroup[] = [
+  {
+    section: 'OVERVIEW',
+    items: [
+      {
+        to: '/dashboard',
+        label: 'Dashboard',
+        icon: LayoutDashboard,
+        roles: ['TRAFFIC_OPERATOR', 'ADMINISTRATOR', 'GOVERNMENT_AUTHORITY'],
+      },
+    ],
+  },
+  {
+    section: 'PIPELINE',
+    items: [
+      {
+        to: '/upload',
+        label: 'Upload Video',
+        icon: UploadCloud,
+        roles: ['TRAFFIC_OPERATOR', 'ADMINISTRATOR'],
+      },
+      {
+        to: '/jobs',
+        label: 'Processing Jobs',
+        icon: Cpu,
+        roles: ['TRAFFIC_OPERATOR', 'ADMINISTRATOR'],
+      },
+    ],
+  },
+  {
+    section: 'ANALYTICS',
+    items: [
+      {
+        to: '/risk-events',
+        label: 'Risk Events',
+        icon: AlertTriangle,
+        roles: ['TRAFFIC_OPERATOR', 'ADMINISTRATOR', 'GOVERNMENT_AUTHORITY'],
+      },
+      {
+        to: '/reports',
+        label: 'Reports & Export',
+        icon: FileText,
+        roles: ['TRAFFIC_OPERATOR', 'ADMINISTRATOR', 'GOVERNMENT_AUTHORITY'],
+      },
+      {
+        to: '/settings',
+        label: 'Settings',
+        icon: Settings,
+        roles: ['TRAFFIC_OPERATOR', 'ADMINISTRATOR', 'GOVERNMENT_AUTHORITY'],
+      },
+    ],
+  },
+  {
+    section: 'ADMIN',
+    items: [
+      {
+        to: '/admin/users',
+        label: 'User Admin',
+        icon: Users,
+        roles: ['ADMINISTRATOR'],
+      },
+    ],
+  },
+];
+
 export const Sidebar: React.FC = () => {
   const { user } = useAuth();
 
-  const links = [
-    { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: ['TRAFFIC_OPERATOR', 'ADMINISTRATOR', 'GOVERNMENT_AUTHORITY'] },
-    { to: '/upload', label: 'Upload Video', icon: UploadCloud, roles: ['TRAFFIC_OPERATOR', 'ADMINISTRATOR'] },
-    { to: '/jobs', label: 'Processing Jobs', icon: Cpu, roles: ['TRAFFIC_OPERATOR', 'ADMINISTRATOR'] },
-    { to: '/risk-events', label: 'Risk Events', icon: AlertTriangle, roles: ['TRAFFIC_OPERATOR', 'ADMINISTRATOR', 'GOVERNMENT_AUTHORITY'] },
-    { to: '/reports', label: 'Reports & Export', icon: FileText, roles: ['TRAFFIC_OPERATOR', 'ADMINISTRATOR', 'GOVERNMENT_AUTHORITY'] },
-    { to: '/settings', label: 'Settings', icon: Settings, roles: ['TRAFFIC_OPERATOR', 'ADMINISTRATOR', 'GOVERNMENT_AUTHORITY'] },
-    { to: '/admin/users', label: 'User Admin', icon: Users, roles: ['ADMINISTRATOR'] },
-  ];
-
   return (
-    <aside style={{ width: '240px', background: 'rgba(15, 23, 42, 0.95)', borderRight: '1px solid rgba(255, 255, 255, 0.08)', padding: '20px 12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-      {links.map((link) => {
-        if (user && !link.roles.includes(user.role)) return null;
-        const Icon = link.icon;
+    <aside className="app-sidebar" aria-label="Primary Navigation">
+      {NAV_GROUPS.map((group) => {
+        const visibleItems = group.items.filter(
+          (item) => !user || item.roles.includes(user.role)
+        );
+        if (visibleItems.length === 0) return null;
+
         return (
-          <NavLink
-            key={link.to}
-            to={link.to}
-            style={({ isActive }) => ({
-              display: 'flex',
-              alignItems: 'center',
-              gap: '12px',
-              padding: '10px 16px',
-              borderRadius: '8px',
-              color: isActive ? '#ffffff' : '#94a3b8',
-              background: isActive ? 'linear-gradient(90deg, rgba(99, 102, 241, 0.25) 0%, rgba(99, 102, 241, 0.05) 100%)' : 'transparent',
-              borderLeft: isActive ? '3px solid #6366f1' : '3px solid transparent',
-              textDecoration: 'none',
-              fontSize: '0.9rem',
-              fontWeight: isActive ? 600 : 500,
-              transition: 'all 0.15s ease'
+          <div key={group.section} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+            <div className="sidebar-section-label">{group.section}</div>
+            {visibleItems.map((item) => {
+              const Icon = item.icon;
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}
+                >
+                  <Icon style={{ width: '17px', height: '17px', flexShrink: 0 }} />
+                  <span>{item.label}</span>
+                </NavLink>
+              );
             })}
-          >
-            <Icon style={{ width: '18px', height: '18px' }} />
-            <span>{link.label}</span>
-          </NavLink>
+          </div>
         );
       })}
     </aside>

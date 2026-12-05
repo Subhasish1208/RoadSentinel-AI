@@ -17,7 +17,32 @@ const ProtectedLayout: React.FC<{ children: React.ReactNode }> = ({ children }) 
   const { token, isLoading } = useAuth();
 
   if (isLoading) {
-    return <div style={{ padding: '40px', color: '#94a3b8' }}>Loading application...</div>;
+    return (
+      <div
+        style={{
+          minHeight: '100vh',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: 'var(--bg-canvas)',
+          color: 'var(--text-secondary)',
+          padding: '24px',
+        }}
+      >
+        <div className="surface-card" style={{ padding: '24px 32px', display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <span
+            style={{
+              width: '10px',
+              height: '10px',
+              borderRadius: '9999px',
+              backgroundColor: 'var(--accent-forest)',
+              display: 'inline-block',
+            }}
+          />
+          <span style={{ fontSize: '0.9rem', fontWeight: 500 }}>Loading RoadSentinel workspace...</span>
+        </div>
+      </div>
+    );
   }
 
   if (!token) {
@@ -25,12 +50,14 @@ const ProtectedLayout: React.FC<{ children: React.ReactNode }> = ({ children }) 
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', backgroundColor: '#0f172a' }}>
+    <div className="shell-layout">
       <Navbar />
-      <div style={{ display: 'flex', flex: 1 }}>
+      <div className="shell-body">
         <Sidebar />
-        <main style={{ flex: 1, padding: '24px', overflowY: 'auto' }}>
-          {children}
+        <main className="shell-main">
+          <div className="shell-container">
+            {children}
+          </div>
         </main>
       </div>
     </div>
@@ -43,7 +70,7 @@ export const App: React.FC = () => {
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
-          
+
           <Route path="/dashboard" element={<ProtectedLayout><DashboardPage /></ProtectedLayout>} />
           <Route path="/upload" element={<ProtectedLayout><UploadPage /></ProtectedLayout>} />
           <Route path="/jobs" element={<ProtectedLayout><JobsPage /></ProtectedLayout>} />

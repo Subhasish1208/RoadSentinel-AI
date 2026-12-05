@@ -1,46 +1,120 @@
 import React from 'react';
 import { useAuth } from '../context/AuthContext';
-import { LogOut, Shield, User, Cpu } from 'lucide-react';
+import { LogOut, Shield } from 'lucide-react';
+
+const getInitials = (username: string): string => {
+  const parts = username.trim().split(/[\s._-]+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  }
+  return username.slice(0, 2).toUpperCase() || 'RS';
+};
+
+const getRoleBadgeClass = (role: string): string => {
+  if (role === 'ADMINISTRATOR') return 'badge-high';
+  if (role === 'GOVERNMENT_AUTHORITY') return 'pill-warm';
+  return 'pill-forest';
+};
 
 export const Navbar: React.FC = () => {
   const { user, logout } = useAuth();
 
   return (
-    <header className="glass-panel" style={{ borderRadius: 0, borderBottom: '1px solid rgba(255,255,255,0.08)', padding: '12px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', zIndex: 10 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-        <div style={{ width: '36px', height: '36px', borderRadius: '8px', background: 'linear-gradient(135deg, #6366f1 0%, #4f46e5 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <Shield style={{ color: '#fff', width: '22px', height: '22px' }} />
+    <header className="app-navbar">
+      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
+        <div
+          style={{
+            width: '36px',
+            height: '36px',
+            borderRadius: '9px',
+            backgroundColor: 'var(--accent-forest)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexShrink: 0,
+            boxShadow: '0 2px 6px rgba(31, 78, 61, 0.22)',
+          }}
+        >
+          <Shield style={{ color: '#FCFBF7', width: '19px', height: '19px' }} />
         </div>
-        <div>
-          <h1 style={{ fontSize: '1.25rem', fontWeight: 700, letterSpacing: '-0.02em', background: 'linear-gradient(90deg, #ffffff 0%, #cbd5e1 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
-            ROADSENTINEL AI
-          </h1>
-          <p style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 500 }}>
-            Aerial Traffic Risk System &bull; <span style={{ color: '#10b981' }}>YOLO26 Active</span>
+
+        <div style={{ minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+            <h1
+              className="brand-font"
+              style={{
+                fontSize: '1.1rem',
+                fontWeight: 800,
+                letterSpacing: '-0.02em',
+                color: 'var(--text-ink)',
+                lineHeight: 1.15,
+              }}
+            >
+              ROADSENTINEL AI
+            </h1>
+            <span className="pill-forest" style={{ fontSize: '0.68rem', padding: '2px 8px' }}>
+              <span
+                style={{
+                  width: '6px',
+                  height: '6px',
+                  borderRadius: '9999px',
+                  backgroundColor: 'var(--risk-low)',
+                  display: 'inline-block',
+                }}
+              />
+              YOLO26 + Hybrid ML
+            </span>
+          </div>
+          <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 500, marginTop: '2px' }}>
+            Aerial Traffic Risk Assessment &amp; Safety Operations
           </p>
         </div>
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
-        {user && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <div style={{ textAlign: 'right' }}>
-              <div style={{ fontSize: '0.85rem', fontWeight: 600, color: '#f8fafc' }}>{user.username}</div>
-              <span className={user.role === 'ADMINISTRATOR' ? 'badge-high' : user.role === 'GOVERNMENT_AUTHORITY' ? 'badge-medium' : 'badge-low'}>
-                {user.role.replace('_', ' ')}
+      {user && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexShrink: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <div
+              aria-hidden="true"
+              style={{
+                width: '32px',
+                height: '32px',
+                borderRadius: '9999px',
+                backgroundColor: 'var(--accent-forest-soft)',
+                border: '1px solid #C6DDD2',
+                color: 'var(--accent-forest)',
+                fontSize: '0.75rem',
+                fontWeight: 700,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+              }}
+            >
+              {getInitials(user.username)}
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '2px' }}>
+              <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-ink)', lineHeight: 1.1 }}>
+                {user.username}
+              </span>
+              <span className={getRoleBadgeClass(user.role)} style={{ fontSize: '0.64rem', padding: '1px 7px' }}>
+                {user.role.replace(/_/g, ' ')}
               </span>
             </div>
-            <button 
-              onClick={logout}
-              style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', color: '#94a3b8', padding: '8px 12px', borderRadius: '6px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
-              title="Logout"
-            >
-              <LogOut style={{ width: '16px', height: '16px' }} />
-              <span style={{ fontSize: '0.8rem' }}>Logout</span>
-            </button>
           </div>
-        )}
-      </div>
+
+          <button
+            type="button"
+            onClick={logout}
+            className="btn-secondary"
+            style={{ padding: '7px 12px', fontSize: '0.8rem' }}
+            title="Logout"
+          >
+            <LogOut style={{ width: '15px', height: '15px', color: 'var(--text-secondary)' }} />
+            <span>Logout</span>
+          </button>
+        </div>
+      )}
     </header>
   );
 };
