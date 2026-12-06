@@ -5,6 +5,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from processing.models import ProcessingJob, JobStatus
 from processing.serializers import ProcessingJobSerializer
+from accounts.permissions import IsTrafficOperator
 
 class ProcessingJobViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = ProcessingJobSerializer
@@ -12,7 +13,10 @@ class ProcessingJobViewSet(viewsets.ReadOnlyModelViewSet):
 
     def get_queryset(self):
         user = self.request.user
-        queryset = ProcessingJob.objects.all() if user.is_admin() else ProcessingJob.objects.filter(video__user=user)
+        if user.is_admin() or user.is_authority():
+            queryset = ProcessingJob.objects.all()
+        else:
+            queryset = ProcessingJob.objects.filter(video__user=user)
 
         # Stale Job Detection: Check for stuck PROCESSING jobs with no progress update in >60s
         now = timezone.now()
@@ -29,7 +33,7 @@ class ProcessingJobViewSet(viewsets.ReadOnlyModelViewSet):
 
         return queryset
 
-    @action(detail=True, methods=['post'])
+    @action(detail=True, methods=['post'], permission_classes=[permissions.IsAuthenticated, IsTrafficOperator])
     def cancel(self, request, pk=None):
         job = self.get_object()
         if job.status in [JobStatus.COMPLETED, JobStatus.FAILED, JobStatus.CANCELLED]:

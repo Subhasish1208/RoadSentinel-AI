@@ -6,6 +6,7 @@ from rest_framework.parsers import MultiPartParser, FormParser
 from django.conf import settings
 from videos.models import Video, VideoStatus
 from videos.serializers import VideoSerializer
+from accounts.permissions import IsTrafficOperator
 from processing.models import ProcessingJob, JobStatus, JobStage
 from processing.tasks import process_video_pipeline
 
@@ -14,9 +15,14 @@ class VideoViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
     parser_classes = [MultiPartParser, FormParser]
 
+    def get_permissions(self):
+        if self.action in ['create', 'update', 'partial_update', 'destroy']:
+            return [permissions.IsAuthenticated(), IsTrafficOperator()]
+        return [permissions.IsAuthenticated()]
+
     def get_queryset(self):
         user = self.request.user
-        if user.is_admin():
+        if user.is_admin() or user.is_authority():
             return Video.objects.all()
         return Video.objects.filter(user=user)
 

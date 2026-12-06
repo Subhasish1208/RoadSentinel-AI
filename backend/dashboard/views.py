@@ -65,7 +65,7 @@ class DashboardRiskDistributionView(views.APIView):
 
     def get(self, request):
         user = request.user
-        risks_qs = RiskEvent.objects.all() if user.is_admin() else RiskEvent.objects.filter(video__user=user)
+        risks_qs = RiskEvent.objects.all() if _has_full_dashboard_access(user) else RiskEvent.objects.filter(video__user=user)
 
         dist = list(risks_qs.values('risk_level').annotate(count=Count('id')))
         return Response({"distribution": dist})
@@ -75,7 +75,7 @@ class DashboardTimelineView(views.APIView):
 
     def get(self, request):
         user = request.user
-        risks_qs = RiskEvent.objects.all() if user.is_admin() else RiskEvent.objects.filter(video__user=user)
+        risks_qs = RiskEvent.objects.all() if _has_full_dashboard_access(user) else RiskEvent.objects.filter(video__user=user)
 
         events = list(risks_qs.values('id', 'event_id', 'start_time', 'end_time', 'risk_level', 'risk_score', 'vehicles')[:100])
         return Response({"timeline_events": events})
@@ -85,7 +85,7 @@ class DashboardHeatmapView(views.APIView):
 
     def get(self, request):
         user = request.user
-        interactions_qs = Interaction.objects.all() if user.is_admin() else Interaction.objects.filter(video__user=user)
+        interactions_qs = Interaction.objects.all() if _has_full_dashboard_access(user) else Interaction.objects.filter(video__user=user)
 
         # Image/pixel coordinate heatmap points (No fake GPS)
         points = list(interactions_qs.filter(ttc__isnull=False).values('frame_id', 'distance', 'closing_speed', 'ttc')[:500])

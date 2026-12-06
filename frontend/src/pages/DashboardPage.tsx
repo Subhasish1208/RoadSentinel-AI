@@ -314,7 +314,7 @@ export const DashboardPage: React.FC = () => {
   const donutSegments = useMemo(() => {
     const defs = [
       { key: 'HIGH', label: 'High Risk', count: highCount, color: '#C94038', bg: '#FCECEB' },
-      { key: 'MEDIUM', label: 'Medium Risk', count: medCount, color: '#B87314', bg: '#FDF4E3' },
+      { key: 'MEDIUM', label: 'Medium Risk', count: medCount, color: '#D97706', bg: '#FEF3E2' },
       { key: 'LOW', label: 'Safe / Low', count: lowCount, color: '#1E7350', bg: '#E6F4EC' },
     ];
 
@@ -661,20 +661,20 @@ export const DashboardPage: React.FC = () => {
         <div
           className="surface-card"
           style={{
-            padding: '24px',
+            padding: '22px',
             display: 'flex',
             flexDirection: 'column',
             justifyContent: 'space-between',
-            gap: '20px',
+            gap: '18px',
           }}
         >
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
               <div>
-                <h3 className="brand-font" style={{ fontSize: '1.08rem', fontWeight: 700 }}>
+                <h3 className="brand-font" style={{ fontSize: '1.08rem', fontWeight: 700, color: 'var(--text-ink)' }}>
                   Risk Severity Distribution
                 </h3>
-                <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
                   Hybrid ML + Rule guardrail classification breakdown
                 </p>
               </div>
@@ -685,19 +685,19 @@ export const DashboardPage: React.FC = () => {
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: '28px',
+                gap: '26px',
                 flexWrap: 'wrap',
               }}
             >
               {/* Pure SVG Donut */}
-              <div style={{ position: 'relative', width: '176px', height: '176px', flexShrink: 0, margin: '0 auto' }}>
-                <svg viewBox="0 0 180 180" width="176" height="176" role="img" aria-label="Risk severity donut chart">
+              <div style={{ position: 'relative', width: '172px', height: '172px', flexShrink: 0, margin: '0 auto' }}>
+                <svg viewBox="0 0 180 180" width="172" height="172" role="img" aria-label="Risk severity donut chart">
                   <circle
                     cx="90"
                     cy="90"
                     r="64"
                     fill="none"
-                    stroke="#EFEADF"
+                    stroke="#E7E1CF"
                     strokeWidth="22"
                   />
                   <g transform="rotate(-90 90 90)">
@@ -740,13 +740,13 @@ export const DashboardPage: React.FC = () => {
               </div>
 
               {/* Legend & Proportional Share Bars */}
-              <div style={{ flex: 1, minWidth: '210px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              <div style={{ flex: 1, minWidth: '215px', display: 'flex', flexDirection: 'column', gap: '15px' }}>
                 {donutSegments.map((seg) => {
                   const rawBarPct = totalEvents > 0 ? (seg.count / totalEvents) * 100 : 0;
                   const visibleBarWidth = seg.count > 0 ? Math.max(3, rawBarPct) : 0;
                   return (
-                    <div key={seg.key} style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.82rem' }}>
+                    <div key={seg.key} style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.84rem', gap: '10px' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                           <span
                             style={{
@@ -762,7 +762,19 @@ export const DashboardPage: React.FC = () => {
                         </div>
                         <div className="tabular-nums" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                           <span style={{ fontWeight: 700, color: 'var(--text-ink)' }}>{seg.count.toLocaleString()}</span>
-                          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', minWidth: '42px', textAlign: 'right' }}>
+                          <span
+                            style={{
+                              fontSize: '0.75rem',
+                              fontWeight: 700,
+                              color: '#53605A',
+                              backgroundColor: 'var(--bg-inset)',
+                              border: '1px solid var(--border-hairline)',
+                              borderRadius: '6px',
+                              padding: '1px 7px',
+                              minWidth: '50px',
+                              textAlign: 'right',
+                            }}
+                          >
                             {seg.pctLabel}
                           </span>
                         </div>
@@ -771,9 +783,10 @@ export const DashboardPage: React.FC = () => {
                       <div
                         style={{
                           width: '100%',
-                          height: '8px',
+                          height: '11px',
                           borderRadius: '9999px',
                           backgroundColor: 'var(--bg-inset)',
+                          border: '1px solid var(--border-hairline)',
                           overflow: 'hidden',
                         }}
                       >
@@ -800,13 +813,13 @@ export const DashboardPage: React.FC = () => {
               display: 'grid',
               gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
               gap: '12px',
-              paddingTop: '16px',
+              paddingTop: '14px',
               borderTop: '1px solid var(--border-hairline)',
             }}
           >
             <div
               style={{
-                backgroundColor: 'var(--bg-elevated)',
+                backgroundColor: 'var(--bg-canvas)',
                 border: '1px solid var(--border-hairline)',
                 borderRadius: '10px',
                 padding: '12px 14px',
@@ -821,14 +834,14 @@ export const DashboardPage: React.FC = () => {
                 </span>
                 <span className="pill-warm tabular-nums">{pct(highCount + medCount)}</span>
               </div>
-              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+              <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '3px' }}>
                 HIGH + MEDIUM conflicts
               </div>
             </div>
 
             <div
               style={{
-                backgroundColor: 'var(--bg-elevated)',
+                backgroundColor: 'var(--bg-canvas)',
                 border: '1px solid var(--border-hairline)',
                 borderRadius: '10px',
                 padding: '12px 14px',
@@ -840,7 +853,7 @@ export const DashboardPage: React.FC = () => {
               <div style={{ fontSize: '0.98rem', fontWeight: 800, color: 'var(--accent-forest)', marginTop: '6px' }}>
                 YOLO26 + Hybrid ML
               </div>
-              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '3px' }}>
+              <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '3px' }}>
                 Rule HIGH override guardrail
               </div>
             </div>
@@ -848,77 +861,124 @@ export const DashboardPage: React.FC = () => {
         </div>
 
         {/* Physics Telemetry Gauges */}
-        <div className="surface-card" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+        <div
+          className="surface-card"
+          style={{
+            padding: '22px',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            gap: '16px',
+          }}
+        >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
             <div>
-              <h3 className="brand-font" style={{ fontSize: '1.08rem', fontWeight: 700 }}>
+              <h3 className="brand-font" style={{ fontSize: '1.08rem', fontWeight: 700, color: 'var(--text-ink)' }}>
                 Physics Telemetry Gauges
               </h3>
-              <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+              <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
                 Kinematic safety thresholds across tracked interactions
               </p>
             </div>
-            <Gauge style={{ width: '18px', height: '18px', color: 'var(--accent-forest)' }} />
+            <div
+              style={{
+                width: '32px',
+                height: '32px',
+                borderRadius: '9px',
+                backgroundColor: 'var(--accent-forest-soft)',
+                border: '1px solid #C6DDD2',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+              }}
+            >
+              <Gauge style={{ width: '17px', height: '17px', color: 'var(--accent-forest)' }} />
+            </div>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', flex: 1, justifyContent: 'space-between' }}>
             {/* Gauge 1: Average TTC */}
-            <div style={{ backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border-hairline)', borderRadius: '10px', padding: '14px 16px' }}>
+            <div style={{ backgroundColor: 'var(--bg-canvas)', border: '1px solid var(--border-hairline)', borderRadius: '10px', padding: '13px 15px' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '10px' }}>
                 <div>
-                  <span style={{ fontSize: '0.76rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-secondary)' }}>
+                  <span style={{ fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-secondary)' }}>
                     Average TTC (s)
                   </span>
-                  <div className="tabular-nums" style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-ink)', marginTop: '2px' }}>
+                  <div className="tabular-nums" style={{ fontSize: '1.22rem', fontWeight: 800, color: 'var(--text-ink)', marginTop: '2px' }}>
                     {avgTtc.toFixed(2)}s
                   </div>
                 </div>
                 <span className={ttcContext.badge}>{ttcContext.label}</span>
               </div>
 
-              <div style={{ position: 'relative', height: '10px', borderRadius: '9999px', display: 'flex', overflow: 'hidden', border: '1px solid var(--border-hairline)' }}>
-                <div style={{ width: '33.33%', backgroundColor: '#F4C6C3' }} title="Critical (< 2s)" />
-                <div style={{ width: '33.33%', backgroundColor: '#F1D59B' }} title="Caution (2–4s)" />
-                <div style={{ width: '33.34%', backgroundColor: '#B4DEC7' }} title="Safe (> 4s)" />
-              </div>
-              <div style={{ position: 'relative', height: '10px', marginTop: '-10px', pointerEvents: 'none' }}>
+              <div style={{ position: 'relative', height: '11px' }}>
                 <div
                   style={{
+                    position: 'relative',
+                    width: '100%',
+                    height: '100%',
+                    borderRadius: '9999px',
+                    display: 'flex',
+                    overflow: 'hidden',
+                    border: '1px solid #DDD5BF',
+                  }}
+                >
+                  <div style={{ width: '33.33%', backgroundColor: '#F4C6C3' }} title="Critical (< 2s)" />
+                  <div style={{ width: '33.33%', backgroundColor: '#F7D3A2' }} title="Caution (2–4s)" />
+                  <div style={{ width: '33.34%', backgroundColor: '#B4DEC7' }} title="Safe (> 4s)" />
+                </div>
+                <div
+                  aria-hidden="true"
+                  style={{
                     position: 'absolute',
-                    left: `calc(${ttcMarkerPct}% - 6px)`,
-                    top: '-2px',
+                    left: `clamp(6px, ${ttcMarkerPct}%, calc(100% - 6px))`,
+                    top: '50%',
+                    transform: 'translate(-50%, -50%)',
                     width: '12px',
-                    height: '14px',
-                    borderRadius: '3px',
+                    height: '16px',
+                    borderRadius: '4px',
                     backgroundColor: 'var(--text-ink)',
                     border: '2px solid #FFFFFF',
-                    boxShadow: '0 1px 3px rgba(0,0,0,0.25)',
+                    boxShadow: '0 1px 3px rgba(26, 33, 30, 0.32)',
+                    pointerEvents: 'none',
                   }}
                 />
               </div>
-              <div className="tabular-nums" style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: '6px' }}>
-                <span>0s (Critical)</span>
-                <span>2s</span>
-                <span>4s (Caution)</span>
-                <span>6s+ (Safe)</span>
+
+              <div
+                className="tabular-nums"
+                style={{
+                  position: 'relative',
+                  height: '16px',
+                  fontSize: '0.68rem',
+                  fontWeight: 500,
+                  color: 'var(--text-secondary)',
+                  marginTop: '7px',
+                }}
+              >
+                <span style={{ position: 'absolute', left: 0, top: 0 }}>0s (Critical)</span>
+                <span style={{ position: 'absolute', left: '33.33%', top: 0, transform: 'translateX(-50%)' }}>2s</span>
+                <span style={{ position: 'absolute', left: '66.67%', top: 0, transform: 'translateX(-50%)' }}>4s (Caution)</span>
+                <span style={{ position: 'absolute', right: 0, top: 0 }}>6s+ (Safe)</span>
               </div>
             </div>
 
             {/* Gauge 2: Average Min Clearance */}
-            <div style={{ backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border-hairline)', borderRadius: '10px', padding: '14px 16px' }}>
+            <div style={{ backgroundColor: 'var(--bg-canvas)', border: '1px solid var(--border-hairline)', borderRadius: '10px', padding: '13px 15px' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '10px' }}>
                 <div>
-                  <span style={{ fontSize: '0.76rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-secondary)' }}>
+                  <span style={{ fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-secondary)' }}>
                     Average Min Clearance (px)
                   </span>
-                  <div className="tabular-nums" style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-ink)', marginTop: '2px' }}>
+                  <div className="tabular-nums" style={{ fontSize: '1.22rem', fontWeight: 800, color: 'var(--text-ink)', marginTop: '2px' }}>
                     {avgMinDist.toFixed(1)} px
                   </div>
                 </div>
                 <span className={distContext.badge}>{distContext.label}</span>
               </div>
 
-              <div style={{ height: '10px', borderRadius: '9999px', backgroundColor: 'var(--bg-inset)', overflow: 'hidden' }}>
+              <div style={{ height: '11px', borderRadius: '9999px', backgroundColor: 'var(--bg-inset)', border: '1px solid var(--border-hairline)', overflow: 'hidden' }}>
                 <div
                   style={{
                     width: `${distMarkerPct}%`,
@@ -929,7 +989,7 @@ export const DashboardPage: React.FC = () => {
                   }}
                 />
               </div>
-              <div className="tabular-nums" style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: '6px' }}>
+              <div className="tabular-nums" style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.68rem', fontWeight: 500, color: 'var(--text-secondary)', marginTop: '7px' }}>
                 <span>0 px</span>
                 <span>80 px (Tight)</span>
                 <span>180 px (Buffer)</span>
@@ -938,13 +998,13 @@ export const DashboardPage: React.FC = () => {
             </div>
 
             {/* Gauge 3: Average Risk Score */}
-            <div style={{ backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border-hairline)', borderRadius: '10px', padding: '14px 16px' }}>
+            <div style={{ backgroundColor: 'var(--bg-canvas)', border: '1px solid var(--border-hairline)', borderRadius: '10px', padding: '13px 15px' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '10px' }}>
                 <div>
-                  <span style={{ fontSize: '0.76rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-secondary)' }}>
+                  <span style={{ fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-secondary)' }}>
                     Average Risk Score
                   </span>
-                  <div className="tabular-nums" style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-ink)', marginTop: '2px' }}>
+                  <div className="tabular-nums" style={{ fontSize: '1.22rem', fontWeight: 800, color: 'var(--text-ink)', marginTop: '2px' }}>
                     {avgRiskScore.toFixed(4)}
                   </div>
                 </div>
@@ -954,29 +1014,43 @@ export const DashboardPage: React.FC = () => {
               <div
                 style={{
                   position: 'relative',
-                  height: '10px',
+                  height: '11px',
                   borderRadius: '9999px',
-                  background: 'linear-gradient(90deg, #1E7350 0%, #B87314 55%, #C94038 100%)',
+                  border: '1px solid var(--border-hairline)',
+                  background: 'linear-gradient(90deg, #1E7350 0%, #D97706 55%, #C94038 100%)',
                 }}
               >
                 <div
+                  aria-hidden="true"
                   style={{
                     position: 'absolute',
-                    left: `calc(${scoreMarkerPct}% - 6px)`,
-                    top: '-2px',
+                    left: `clamp(7px, ${scoreMarkerPct}%, calc(100% - 7px))`,
+                    top: '50%',
+                    transform: 'translate(-50%, -50%)',
                     width: '14px',
                     height: '14px',
                     borderRadius: '9999px',
                     backgroundColor: '#FFFFFF',
                     border: '3px solid var(--text-ink)',
-                    boxShadow: '0 1px 3px rgba(0,0,0,0.25)',
+                    boxShadow: '0 1px 3px rgba(26, 33, 30, 0.28)',
+                    pointerEvents: 'none',
                   }}
                 />
               </div>
-              <div className="tabular-nums" style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: '6px' }}>
-                <span>0.0000 (Safe)</span>
-                <span>0.5000</span>
-                <span>1.0000 (Severe)</span>
+              <div
+                className="tabular-nums"
+                style={{
+                  position: 'relative',
+                  height: '16px',
+                  fontSize: '0.68rem',
+                  fontWeight: 500,
+                  color: 'var(--text-secondary)',
+                  marginTop: '7px',
+                }}
+              >
+                <span style={{ position: 'absolute', left: 0, top: 0 }}>0.0000 (Safe)</span>
+                <span style={{ position: 'absolute', left: '50%', top: 0, transform: 'translateX(-50%)' }}>0.5000</span>
+                <span style={{ position: 'absolute', right: 0, top: 0 }}>1.0000 (Severe)</span>
               </div>
             </div>
           </div>

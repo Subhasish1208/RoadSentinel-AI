@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -131,8 +131,13 @@ export const JobsPage: React.FC = () => {
   const [nowTs, setNowTs] = useState(Date.now());
 
   const canUpload = !user || user.role === 'TRAFFIC_OPERATOR' || user.role === 'ADMINISTRATOR';
+  const canAccessJobs = !user || user.role === 'TRAFFIC_OPERATOR' || user.role === 'ADMINISTRATOR';
 
   const fetchJobs = useCallback(async (showSpinner = false) => {
+    if (!canAccessJobs) {
+      setLoading(false);
+      return;
+    }
     if (showSpinner) {
       setRefreshing(true);
     }
@@ -152,7 +157,7 @@ export const JobsPage: React.FC = () => {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [canAccessJobs]);
 
   useEffect(() => {
     fetchJobs(false);
@@ -165,14 +170,14 @@ export const JobsPage: React.FC = () => {
 
   // Smart polling: run every 2s only while at least one job is non-terminal
   useEffect(() => {
-    if (!hasActiveJobs) {
+    if (!canAccessJobs || !hasActiveJobs) {
       return undefined;
     }
     const interval = setInterval(() => {
       fetchJobs(false);
     }, 2000);
     return () => clearInterval(interval);
-  }, [hasActiveJobs, fetchJobs]);
+  }, [canAccessJobs, hasActiveJobs, fetchJobs]);
 
   const handleCancel = async (jobId: number) => {
     setCancellingId(jobId);
@@ -215,6 +220,36 @@ export const JobsPage: React.FC = () => {
     { key: 'COMPLETED', label: 'Completed', count: counts.COMPLETED },
     { key: 'FAILED', label: 'Failed', count: counts.FAILED },
   ];
+
+  if (!canAccessJobs) {
+    return (
+      <div
+        className="surface-card"
+        style={{
+          maxWidth: '600px',
+          padding: '28px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '12px',
+        }}
+      >
+        <h2 className="brand-font" style={{ fontSize: '1.18rem', fontWeight: 800, color: 'var(--text-ink)', margin: 0 }}>
+          Processing Monitor Restricted
+        </h2>
+        <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', margin: 0 }}>
+          Government Authority accounts have read-only oversight access to Risk Events and Reports.
+        </p>
+        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginTop: '4px' }}>
+          <Link to="/risk-events" className="btn-secondary" style={{ textDecoration: 'none' }}>
+            Risk Events
+          </Link>
+          <Link to="/reports" className="btn-primary" style={{ textDecoration: 'none' }}>
+            Reports &amp; Export
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', minWidth: 0 }}>

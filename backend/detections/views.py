@@ -1,16 +1,16 @@
-from rest_framework import generics, permissions, status
-from rest_framework.response import Response
+from rest_framework import generics, permissions
 from detections.models import Detection
 from detections.serializers import DetectionSerializer
-from videos.models import Video
+from risks.views import VideoAccessMixin
 
-class VideoDetectionsView(generics.ListAPIView):
+
+class VideoDetectionsView(VideoAccessMixin, generics.ListAPIView):
     serializer_class = DetectionSerializer
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        video_id = self.kwargs.get('video_id')
-        queryset = Detection.objects.filter(video_id=video_id)
+        video = self.get_authorized_video()
+        queryset = Detection.objects.filter(video=video)
 
         # Filters
         frame = self.request.query_params.get('frame')
@@ -18,13 +18,16 @@ class VideoDetectionsView(generics.ListAPIView):
         min_conf = self.request.query_params.get('confidence')
 
         if frame is not None:
-            queryset = queryset.filter(frame_id=frame)
+            try:
+                queryset = queryset.filter(frame_id=int(frame))
+            except ValueError:
+                return queryset.none()
         if class_name is not None:
             queryset = queryset.filter(class_name__iexact=class_name)
         if min_conf is not None:
             try:
                 queryset = queryset.filter(confidence__gte=float(min_conf))
             except ValueError:
-                pass
+                return queryset.none()
 
         return queryset

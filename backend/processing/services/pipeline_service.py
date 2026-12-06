@@ -111,23 +111,27 @@ class JobProgressTracker:
         self.job.last_progress_update = timezone.now()
         self.job.save()
 
-        # Update Celery task state
-        if self.celery_task:
-            self.celery_task.update_state(
-                state="PROGRESS",
-                meta={
-                    "stage": stage,
-                    "stage_progress": stage_prog,
-                    "overall_progress": overall_prog,
-                    "current_frame": current_frame,
-                    "total_frames": total_frames,
-                    "video_position_seconds": v_pos,
-                    "elapsed_seconds": elapsed,
-                    "processing_fps": proc_fps,
-                    "eta_seconds": eta,
-                    "detections": processed_detections
-                }
-            )
+        # Update Celery task state (only when running under a real task ID; ignore eager/Redis hiccups)
+        task_id = getattr(getattr(self.celery_task, 'request', None), 'id', None) if self.celery_task else None
+        if self.celery_task and task_id:
+            try:
+                self.celery_task.update_state(
+                    state="PROGRESS",
+                    meta={
+                        "stage": stage,
+                        "stage_progress": stage_prog,
+                        "overall_progress": overall_prog,
+                        "current_frame": current_frame,
+                        "total_frames": total_frames,
+                        "video_position_seconds": v_pos,
+                        "elapsed_seconds": elapsed,
+                        "processing_fps": proc_fps,
+                        "eta_seconds": eta,
+                        "detections": processed_detections
+                    }
+                )
+            except Exception as exc:
+                logger.warning(f"[JOB {self.job.id}] Failed to push Celery state update (task_id={task_id}): {exc}")
 
         print(f"[JOB {self.job.id}] {stage} | Frame {current_frame}/{total_frames} ({stage_prog}%) | Overall {overall_prog}% | {proc_fps} FPS | ETA {eta}s | {processed_detections} Detections")
 
@@ -156,16 +160,14 @@ def run_pipeline_for_job(job_id, celery_task=None):
     video.save()
 
     try:
+        if not video.file or not getattr(video.file, "path", None):
+            raise FileNotFoundError(f"Video #{video.id} has no uploaded file attached.")
+
         video_file_path = Path(video.file.path).resolve()
         log_job_event(job.id, video.id, f"Target video path: {video_file_path}")
 
         if not video_file_path.exists():
-            log_job_event(job.id, video.id, "Uploaded file missing on disk, checking default fallback sample")
-            default_path = (BASE_DIR / "ml" / "data" / "samples" / "traffic.mp4").resolve()
-            if default_path.exists():
-                video_file_path = default_path
-            else:
-                raise FileNotFoundError(f"Video file not found at: {video_file_path}")
+            raise FileNotFoundError(f"Uploaded video file not found at: {video_file_path}")
 
         # Stage 1: Validation
         tracker.update_progress(JobStage.VALIDATING, current_frame=500, total_frames=500, force=True)
@@ -622,11 +624,27 @@ def ingest_pipeline_outputs(video, run_dir):
                 "recommendations": final_recs
             }, f_out, indent=2)
 
-        # Update video attributes
+        # Update video attributes (roadsentinel_report.json nests stats under video_summary)
         if report_json.exists():
             with open(report_json) as f:
                 r_data = json.load(f)
-                video.duration = parse_float_safe(r_data.get("duration_sec"), 10.0)
-                video.fps = parse_float_safe(r_data.get("fps"), 50.0)
-                video.total_frames = int(r_data.get("total_frames", 500))
+                v_summary_meta = r_data.get("video_summary") or {}
+                duration_val = v_summary_meta.get("duration_sec")
+                if duration_val is None:
+                    duration_val = r_data.get("duration_sec")
+                fps_val = v_summary_meta.get("fps")
+                if fps_val is None:
+                    fps_val = r_data.get("fps")
+                frames_val = v_summary_meta.get("total_frames")
+                if frames_val is None:
+                    frames_val = r_data.get("total_frames")
+                resolution_val = v_summary_meta.get("resolution") or r_data.get("resolution")
+                if not resolution_val and v_summary_meta.get("width") and v_summary_meta.get("height"):
+                    resolution_val = f"{v_summary_meta['width']}x{v_summary_meta['height']}"
+
+                video.duration = parse_float_safe(duration_val, 10.0)
+                video.fps = parse_float_safe(fps_val, 50.0)
+                video.total_frames = int(parse_float_safe(frames_val, 500))
+                if resolution_val:
+                    video.resolution = str(resolution_val)
                 video.save()

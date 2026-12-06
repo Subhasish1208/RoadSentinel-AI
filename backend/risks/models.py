@@ -144,6 +144,27 @@ class RiskZoneSummary(models.Model):
     def __str__(self):
         return f"Zone {self.zone_id} Video #{self.video_id}: {self.zone_risk_score:.1f} ({self.zone_risk_level})"
 
+class RecommendationManager(models.Manager):
+    use_for_related_fields = True
+
+    def get_queryset(self):
+        return (
+            super()
+            .get_queryset()
+            .annotate(
+                _priority_rank=models.Case(
+                    models.When(priority=RecommendationPriority.CRITICAL, then=models.Value(0)),
+                    models.When(priority=RecommendationPriority.HIGH, then=models.Value(1)),
+                    models.When(priority=RecommendationPriority.MEDIUM, then=models.Value(2)),
+                    models.When(priority=RecommendationPriority.LOW, then=models.Value(3)),
+                    default=models.Value(4),
+                    output_field=models.IntegerField(),
+                )
+            )
+            .order_by('_priority_rank', '-created_at')
+        )
+
+
 class Recommendation(models.Model):
     video = models.ForeignKey(Video, on_delete=models.CASCADE, related_name='recommendations')
     risk_event = models.ForeignKey(RiskEvent, on_delete=models.SET_NULL, null=True, blank=True, related_name='recommendations')
@@ -159,6 +180,8 @@ class Recommendation(models.Model):
     source = models.CharField(max_length=30, choices=RecommendationSource.choices, default=RecommendationSource.RULE_BASED, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    objects = RecommendationManager()
 
     class Meta:
         ordering = ['priority', '-created_at']
