@@ -317,6 +317,11 @@ export const AdminUsersPage: React.FC = () => {
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px' }}>
+          <span className="pill-warm" style={{ fontSize: '0.74rem', fontWeight: 700 }}>
+            <Info style={{ width: '13px', height: '13px' }} />
+            Local Browser Session
+          </span>
+
           <span className="pill-forest" style={{ fontSize: '0.76rem', fontWeight: 700 }}>
             <Users style={{ width: '13px', height: '13px' }} />
             {roleCounts.ACTIVE} Active Users

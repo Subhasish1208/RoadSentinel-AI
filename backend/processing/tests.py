@@ -11,6 +11,8 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
+from rest_framework import status
+from rest_framework.test import APIClient
 from accounts.models import UserRole
 from processing.models import ProcessingJob, JobStatus
 from processing.services.pipeline_service import ingest_pipeline_outputs, run_pipeline_for_job
@@ -588,3 +590,36 @@ class HybridRiskPipelineIntegrationTests(TestCase):
         self.assertEqual(exported[1]["decision_source"], "RULE_FALLBACK")
         self.assertEqual(exported[1]["ml_prediction"], "")
         self.assertEqual(exported[1]["ml_confidence"], "")
+
+
+class ProcessingJobRBACTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.operator = User.objects.create_user(
+            username='job_rbac_op',
+            password='password123',
+            role=UserRole.TRAFFIC_OPERATOR,
+        )
+        self.authority = User.objects.create_user(
+            username='job_rbac_auth',
+            password='password123',
+            role=UserRole.GOVERNMENT_AUTHORITY,
+        )
+        self.video = Video.objects.create(
+            user=self.operator,
+            filename='job_clip.mp4',
+            status=VideoStatus.PROCESSING,
+        )
+        self.job = ProcessingJob.objects.create(
+            video=self.video,
+            status=JobStatus.PROCESSING,
+        )
+
+    def test_authority_can_read_jobs_but_gets_403_on_cancel(self):
+        self.client.force_authenticate(user=self.authority)
+
+        list_res = self.client.get('/api/jobs/')
+        self.assertEqual(list_res.status_code, status.HTTP_200_OK)
+
+        cancel_res = self.client.post(f'/api/jobs/{self.job.id}/cancel/')
+        self.assertEqual(cancel_res.status_code, status.HTTP_403_FORBIDDEN)

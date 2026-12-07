@@ -2,9 +2,9 @@ import importlib.util
 import os
 import sys
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 from django.core.exceptions import ImproperlyConfigured
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient
 from rest_framework import status
@@ -34,9 +34,29 @@ class RoadSentinelBackendTestCase(TestCase):
         )
 
     def test_health_check(self):
-        response = self.client.get('/api/health/')
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.data['api'], 'ok')
+        with override_settings(CELERY_TASK_ALWAYS_EAGER=True):
+            with patch('core.views.redis.Redis.from_url', side_effect=ConnectionError('redis down')):
+                response = self.client.get('/api/health/')
+                self.assertEqual(response.status_code, status.HTTP_200_OK)
+                self.assertEqual(response.data['api'], 'ok')
+                self.assertEqual(response.data['database'], 'ok')
+                self.assertEqual(response.data['redis'], 'unavailable')
+                self.assertEqual(response.data['worker'], 'eager_mode')
+                self.assertEqual(response.data['ml_pipeline'], 'ok')
+
+        with override_settings(CELERY_TASK_ALWAYS_EAGER=False):
+            mock_client = MagicMock()
+            mock_client.ping.return_value = True
+            mock_inspector = MagicMock()
+            mock_inspector.ping.return_value = None
+            with (
+                patch('core.views.redis.Redis.from_url', return_value=mock_client),
+                patch('core.views.celery_app.control.inspect', return_value=mock_inspector),
+            ):
+                response = self.client.get('/api/health/')
+                self.assertEqual(response.status_code, status.HTTP_200_OK)
+                self.assertEqual(response.data['redis'], 'ok')
+                self.assertEqual(response.data['worker'], 'unavailable')
 
     def test_acceptance_test_arithmetic_mean_overall_score(self):
         """

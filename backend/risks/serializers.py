@@ -65,6 +65,8 @@ class RiskZoneSummarySerializer(serializers.ModelSerializer):
         ]
 
 class RecommendationSerializer(serializers.ModelSerializer):
+    source = serializers.SerializerMethodField()
+
     class Meta:
         model = Recommendation
         fields = [
@@ -72,3 +74,8 @@ class RecommendationSerializer(serializers.ModelSerializer):
             'title', 'summary', 'evidence', 'recommended_action', 'limitations', 
             'source', 'created_at', 'updated_at'
         ]
+
+    def get_source(self, obj):
+        if obj.source in ('AI_ENHANCED', 'TELEMETRY_ENGINE'):
+            return 'TELEMETRY_ENGINE'
+        return obj.source

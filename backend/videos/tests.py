@@ -3,6 +3,8 @@ import tempfile
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
+from rest_framework import status
+from rest_framework.test import APIClient
 from accounts.models import UserRole
 from videos.models import Video, VideoStatus
 from videos.serializers import VideoSerializer
@@ -69,3 +71,55 @@ class VideoSerializerTests(TestCase):
         data = VideoSerializer(video).data
         self.assertFalse(data['video_available'])
         self.assertIsNone(data['processed_video_url'])
+
+
+class VideoViewSetRBACAndValidationTests(TestCase):
+    def setUp(self):
+        self.temp_media = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp_media.cleanup)
+        self.override = override_settings(MEDIA_ROOT=self.temp_media.name)
+        self.override.enable()
+        self.addCleanup(self.override.disable)
+
+        self.client = APIClient()
+        self.operator = User.objects.create_user(
+            username='vid_rbac_op',
+            password='password123',
+            role=UserRole.TRAFFIC_OPERATOR,
+        )
+        self.authority = User.objects.create_user(
+            username='vid_rbac_auth',
+            password='password123',
+            role=UserRole.GOVERNMENT_AUTHORITY,
+        )
+        self.video = Video.objects.create(
+            user=self.operator,
+            file=SimpleUploadedFile('rbac.mp4', b'video-bytes', content_type='video/mp4'),
+            filename='rbac.mp4',
+            status=VideoStatus.COMPLETED,
+        )
+
+    def test_authority_can_read_but_gets_403_on_video_upload_and_delete(self):
+        self.client.force_authenticate(user=self.authority)
+
+        list_res = self.client.get('/api/videos/')
+        self.assertEqual(list_res.status_code, status.HTTP_200_OK)
+
+        upload_file = SimpleUploadedFile('blocked.mp4', b'video-bytes', content_type='video/mp4')
+        post_res = self.client.post('/api/videos/', {'file': upload_file}, format='multipart')
+        self.assertEqual(post_res.status_code, status.HTTP_403_FORBIDDEN)
+
+        del_res = self.client.delete(f'/api/videos/{self.video.id}/')
+        self.assertEqual(del_res.status_code, status.HTTP_403_FORBIDDEN)
+
+    @override_settings(MAX_UPLOAD_MB=1)
+    def test_upload_exceeding_max_size_returns_400(self):
+        self.client.force_authenticate(user=self.operator)
+        oversized = SimpleUploadedFile(
+            'too_big.mp4',
+            b'0' * (1024 * 1024 + 64),
+            content_type='video/mp4',
+        )
+        res = self.client.post('/api/videos/', {'file': oversized}, format='multipart')
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(res.data.get('error'), 'FILE_TOO_LARGE')

@@ -33,13 +33,20 @@ class EvidenceAggregator:
         med_events = [e for e in self.risk_events if str(e.get("risk_level")).upper() == "MEDIUM"]
         low_events = [e for e in self.risk_events if str(e.get("risk_level")).upper() == "LOW"]
 
-        # 1. Compute internal 2x2 spatial zones (Zone A, Zone B, Zone C, Zone D)
-        zones_data = self._compute_risk_zones()
+        # 1. Compute internal 2x2 spatial zones (Zone A, Zone B, Zone C, Zone D) when pixel coordinates exist
+        zones_data, has_spatial_coordinates = self._compute_risk_zones()
 
         zone_a_score = zones_data["Zone A"]["zone_risk_score"]
         zone_b_score = zones_data["Zone B"]["zone_risk_score"]
         zone_c_score = zones_data["Zone C"]["zone_risk_score"]
         zone_d_score = zones_data["Zone D"]["zone_risk_score"]
+
+        highest_risk_zone = None
+        if has_spatial_coordinates and zones_data:
+            highest_risk_zone = max(
+                zones_data.items(),
+                key=lambda item: item[1].get("zone_risk_score", 0.0),
+            )[0]
 
         # 2. OVERALL TRAFFIC AREA RISK SCORE = ARITHMETIC MEAN OF 4 ZONE SCORES
         overall_risk_score = (zone_a_score + zone_b_score + zone_c_score + zone_d_score) / 4.0
@@ -102,24 +109,28 @@ class EvidenceAggregator:
             "minimum_distance": min_dist,
             "maximum_closing_speed": max_closing_spd,
             "dominant_risk_patterns": dominant_patterns,
-            "zones_data": zones_data
+            "zones_data": zones_data,
+            "has_spatial_coordinates": has_spatial_coordinates,
+            "highest_risk_zone": highest_risk_zone,
         }
 
-    def _compute_risk_zones(self) -> Dict[str, Dict[str, Any]]:
+    def _compute_risk_zones(self):
         zones = {
             "Zone A": {"x_min": 0.0, "y_min": 0.0, "x_max": 0.5, "y_max": 0.5, "events": []},
             "Zone B": {"x_min": 0.5, "y_min": 0.0, "x_max": 1.0, "y_max": 0.5, "events": []},
             "Zone C": {"x_min": 0.0, "y_min": 0.5, "x_max": 0.5, "y_max": 1.0, "events": []},
             "Zone D": {"x_min": 0.5, "y_min": 0.5, "x_max": 1.0, "y_max": 1.0, "events": []},
         }
+        has_spatial_coordinates = False
 
         for idx, ev in enumerate(self.risk_events):
             cx = parse_nullable_float(ev.get("center_x", ev.get("x")))
             cy = parse_nullable_float(ev.get("center_y", ev.get("y")))
 
             if cx is None or cy is None:
-                zones["Zone C"]["events"].append(ev)
                 continue
+
+            has_spatial_coordinates = True
 
             norm_x = min(1.0, max(0.0, cx / (self.img_width or 3840.0)))
             norm_y = min(1.0, max(0.0, cy / (self.img_height or 2160.0)))
@@ -186,4 +197,4 @@ class EvidenceAggregator:
                 "y_max": z_data["y_max"],
             }
 
-        return result
+        return result, has_spatial_coordinates

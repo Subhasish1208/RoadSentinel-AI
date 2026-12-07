@@ -32,7 +32,7 @@ class RecommendationConfidence(models.TextChoices):
 
 class RecommendationSource(models.TextChoices):
     RULE_BASED = 'RULE_BASED', 'Rule-Based'
-    AI_ENHANCED = 'AI_ENHANCED', 'AI-Enhanced'
+    TELEMETRY_ENGINE = 'TELEMETRY_ENGINE', 'Telemetry Engine'
 
 class Interaction(models.Model):
     video = models.ForeignKey(Video, on_delete=models.CASCADE, related_name='interactions')

@@ -44,6 +44,15 @@ class VideoViewSet(viewsets.ModelViewSet):
                 "details": {"allowed_extensions": ['.mp4', '.avi', '.mov', '.mkv']}
             }, status=status.HTTP_400_BAD_REQUEST)
 
+        max_upload_mb = int(getattr(settings, 'MAX_UPLOAD_MB', 500))
+        max_upload_bytes = max_upload_mb * 1024 * 1024
+        if file_obj.size > max_upload_bytes:
+            return Response({
+                "error": "FILE_TOO_LARGE",
+                "message": f"Video file exceeds the {max_upload_mb} MB maximum upload limit.",
+                "details": {"max_upload_mb": max_upload_mb, "file_size": file_obj.size}
+            }, status=status.HTTP_400_BAD_REQUEST)
+
         video = Video.objects.create(
             user=request.user,
             file=file_obj,

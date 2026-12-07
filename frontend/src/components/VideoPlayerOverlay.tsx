@@ -40,7 +40,7 @@ export interface RecommendationItem {
   evidence: string[];
   recommended_action: string;
   limitations: string;
-  source: 'RULE_BASED' | 'AI_ENHANCED';
+  source: 'RULE_BASED' | 'TELEMETRY_ENGINE' | 'AI_ENHANCED';
 }
 
 export interface ExternalSeekRequest {

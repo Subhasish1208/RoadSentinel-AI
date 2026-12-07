@@ -22,6 +22,8 @@ interface VideoPreviewMeta {
 }
 
 const ALLOWED_EXTENSIONS = new Set(['mp4', 'avi', 'mov', 'mkv']);
+const MAX_UPLOAD_MB = 500;
+const MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024;
 
 export const UploadPage: React.FC = () => {
   const { user } = useAuth();
@@ -74,6 +76,13 @@ export const UploadPage: React.FC = () => {
     const ext = file.name.split('.').pop()?.toLowerCase() || '';
     if (!ALLOWED_EXTENSIONS.has(ext)) {
       setError('Invalid file format. Please upload an MP4, MOV, AVI, or MKV video.');
+      setSelectedFile(null);
+      return;
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setError(
+        `File exceeds the ${MAX_UPLOAD_MB} MB upload limit (${(file.size / (1024 * 1024)).toFixed(1)} MB selected).`
+      );
       setSelectedFile(null);
       return;
     }

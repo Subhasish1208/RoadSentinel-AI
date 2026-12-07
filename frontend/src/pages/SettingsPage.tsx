@@ -122,6 +122,9 @@ export const SettingsPage: React.FC = () => {
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px' }}>
+          <span className="pill-warm" style={{ fontSize: '0.74rem', fontWeight: 700 }}>
+            Local Browser Session
+          </span>
           <span className={getRoleBadgeClass(user?.role)} style={{ fontSize: '0.76rem', fontWeight: 700 }}>
             <Shield style={{ width: '13px', height: '13px' }} />
             {user?.role || 'SESSION_ACTIVE'}
@@ -443,6 +446,9 @@ export const SettingsPage: React.FC = () => {
               <div style={{ display: 'flex', alignItems: 'center', gap: '7px', fontSize: '0.84rem', fontWeight: 700, color: '#1A211E' }}>
                 <Sliders style={{ width: '15px', height: '15px', color: '#1F4E3D' }} />
                 Operator Workspace Defaults
+                <span className="pill-neutral" style={{ fontSize: '0.68rem', padding: '1px 7px' }}>
+                  Local Browser Session
+                </span>
               </div>
               {savedNotice && (
                 <span className="pill-warm" style={{ fontSize: '0.72rem', fontWeight: 700 }}>

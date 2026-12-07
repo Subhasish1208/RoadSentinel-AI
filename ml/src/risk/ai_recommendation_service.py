@@ -40,7 +40,7 @@ class RecommendationAIProvider:
         # Contextual refinement without external network dependency
         try:
             enhanced = dict(rule_rec)
-            enhanced["source"] = "AI_ENHANCED"
+            enhanced["source"] = "TELEMETRY_ENGINE"
             
             # Refine title and summary based strictly on quantitative evidence
             high_cnt = evidence_summary.get("high_events_count", 0)

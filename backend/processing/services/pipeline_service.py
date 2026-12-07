@@ -515,15 +515,13 @@ def ingest_pipeline_outputs(video, run_dir):
             evidence_summary["maximum_closing_speed"] = db_metrics["maximum_closing_speed"]
 
         zones_dict = evidence_summary.get("zones_data", {})
-        highest_risk_zone = evidence_summary.get("highest_risk_zone")
-        if not highest_risk_zone:
-            if zones_dict:
-                highest_risk_zone = max(
-                    zones_dict.items(),
-                    key=lambda item: item[1].get("zone_risk_score", 0.0),
-                )[0]
-            else:
-                highest_risk_zone = "Zone A"
+        has_spatial_coords = bool(evidence_summary.get("has_spatial_coordinates"))
+        highest_risk_zone = evidence_summary.get("highest_risk_zone") if has_spatial_coords else None
+        if has_spatial_coords and not highest_risk_zone and zones_dict:
+            highest_risk_zone = max(
+                zones_dict.items(),
+                key=lambda item: item[1].get("zone_risk_score", 0.0),
+            )[0]
 
         # Save VideoRiskSummary DB record
         highest_ev_obj = max(db_risk_events, key=lambda ev_obj: ev_obj.risk_score) if db_risk_events else None
@@ -545,7 +543,7 @@ def ingest_pipeline_outputs(video, run_dir):
             minimum_distance=db_metrics["minimum_distance"],
             maximum_closing_speed=db_metrics["maximum_closing_speed"],
             highest_risk_event=highest_ev_obj,
-            highest_risk_zone=highest_risk_zone,
+            highest_risk_zone=highest_risk_zone or "Corridor-Wide",
             dominant_risk_patterns=evidence_summary["dominant_risk_patterns"],
             recommendation_count=0
         )
@@ -592,6 +590,10 @@ def ingest_pipeline_outputs(video, run_dir):
                 if matching_ev:
                     ev_link = matching_ev
 
+            rec_source = final_rec.get("source", "RULE_BASED")
+            if rec_source == "AI_ENHANCED":
+                rec_source = "TELEMETRY_ENGINE"
+
             Recommendation.objects.create(
                 video=video,
                 risk_event=ev_link,
@@ -604,7 +606,7 @@ def ingest_pipeline_outputs(video, run_dir):
                 evidence=final_rec.get("evidence", []),
                 recommended_action=final_rec["recommended_action"],
                 limitations=final_rec.get("limitations", ""),
-                source=final_rec.get("source", "RULE_BASED")
+                source=rec_source
             )
 
         # Update VideoRiskSummary recommendation_count

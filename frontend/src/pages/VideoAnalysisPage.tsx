@@ -287,15 +287,15 @@ export const VideoAnalysisPage: React.FC = () => {
     let HIGH_CRITICAL = 0;
     let MEDIUM = 0;
     let LOW = 0;
-    let AI_ENHANCED = 0;
+    let TELEMETRY_ENGINE = 0;
     for (const rec of recommendations) {
       const p = (rec.priority || 'MEDIUM').toUpperCase();
       if (p === 'CRITICAL' || p === 'HIGH') HIGH_CRITICAL += 1;
       else if (p === 'MEDIUM') MEDIUM += 1;
       else LOW += 1;
-      if (rec.source === 'AI_ENHANCED') AI_ENHANCED += 1;
+      if (rec.source === 'TELEMETRY_ENGINE' || rec.source === 'AI_ENHANCED') TELEMETRY_ENGINE += 1;
     }
-    return { ALL: recommendations.length, HIGH_CRITICAL, MEDIUM, LOW, AI_ENHANCED };
+    return { ALL: recommendations.length, HIGH_CRITICAL, MEDIUM, LOW, TELEMETRY_ENGINE };
   }, [recommendations]);
 
   const filteredRecommendations = useMemo(() => {
@@ -469,7 +469,7 @@ export const VideoAnalysisPage: React.FC = () => {
                 </h3>
                 <span className="pill-warm" style={{ fontSize: '0.7rem', fontWeight: 800 }}>
                   <Sparkles style={{ width: '11px', height: '11px', color: '#D97706' }} />
-                  {recCounts.AI_ENHANCED > 0 ? 'AI_ENHANCED • CORE USP' : 'HYBRID AI • CORE USP'}
+                  {recCounts.TELEMETRY_ENGINE > 0 ? 'TELEMETRY_ENGINE • CORE USP' : 'RULE_ENGINE • CORE USP'}
                 </span>
                 <span className="pill-forest tabular-nums" style={{ fontSize: '0.72rem', fontWeight: 700 }}>
                   {recommendations.length} {recommendations.length === 1 ? 'Intervention' : 'Interventions'}
@@ -595,9 +595,21 @@ export const VideoAnalysisPage: React.FC = () => {
           <div className={filteredRecommendations.length === 1 ? 'ai-recs-grid-single' : 'ai-recs-grid'}>
             {filteredRecommendations.map((rec, recIdx) => {
               const accentColor = getPriorityAccentColor(rec.priority);
-              const isAi = rec.source === 'AI_ENHANCED';
+              const isTelemetryEngine = rec.source === 'TELEMETRY_ENGINE' || rec.source === 'AI_ENHANCED';
+              const displaySource = isTelemetryEngine ? 'TELEMETRY_ENGINE' : rec.source;
               const target = resolveRecommendationTarget(rec, riskEvents);
               const evidenceList = Array.isArray(rec.evidence) ? rec.evidence.filter(Boolean) : [];
+              const hasSpatialZone = Boolean(rec.zone_id && /^Zone [A-D]$/i.test(rec.zone_id));
+              const telemetryContextLabel =
+                target?.event && typeof target.event.ttc === 'number'
+                  ? `TTC ${target.event.ttc.toFixed(2)}s`
+                  : target?.event && typeof target.event.closing_speed === 'number'
+                  ? `Closing ${target.event.closing_speed.toFixed(1)} px/s`
+                  : clipTelemetry.lowestTtc !== null
+                  ? `Lowest TTC ${clipTelemetry.lowestTtc.toFixed(2)}s`
+                  : clipTelemetry.maxClosingSpeed !== null
+                  ? `Max Closing ${clipTelemetry.maxClosingSpeed.toFixed(1)} px/s`
+                  : null;
               const isOddLastCard =
                 filteredRecommendations.length > 1 &&
                 filteredRecommendations.length % 2 === 1 &&
@@ -623,18 +635,23 @@ export const VideoAnalysisPage: React.FC = () => {
                         <span className="pill-neutral" style={{ fontSize: '0.7rem' }}>
                           {formatRecommendationCategory(rec.category)}
                         </span>
-                        {rec.zone_id && (
+                        {hasSpatialZone ? (
                           <span className="pill-neutral" style={{ fontSize: '0.7rem' }}>
                             <MapPin style={{ width: '11px', height: '11px', color: 'var(--accent-forest)' }} />
                             {rec.zone_id}
                           </span>
-                        )}
+                        ) : telemetryContextLabel ? (
+                          <span className="pill-neutral tabular-nums" style={{ fontSize: '0.7rem' }}>
+                            <Crosshair style={{ width: '11px', height: '11px', color: 'var(--accent-forest)' }} />
+                            {telemetryContextLabel}
+                          </span>
+                        ) : null}
                       </div>
 
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                        <span className={isAi ? 'pill-warm' : 'pill-forest'} style={{ fontSize: '0.68rem', fontWeight: 700 }}>
-                          {isAi && <Sparkles style={{ width: '11px', height: '11px', color: '#D97706' }} />}
-                          {rec.source}
+                        <span className={isTelemetryEngine ? 'pill-warm' : 'pill-forest'} style={{ fontSize: '0.68rem', fontWeight: 700 }}>
+                          {isTelemetryEngine && <Sparkles style={{ width: '11px', height: '11px', color: '#D97706' }} />}
+                          {displaySource}
                         </span>
                         <span className="pill-neutral" style={{ fontSize: '0.67rem' }}>
                           <ShieldCheck style={{ width: '11px', height: '11px', color: 'var(--accent-forest)' }} />
