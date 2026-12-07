@@ -1,9 +1,11 @@
 import importlib.util
 import os
 import sys
+import tempfile
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 from django.core.exceptions import ImproperlyConfigured
+from django.core.management import call_command
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient
@@ -213,3 +215,18 @@ class ProductionSettingsTests(SimpleTestCase):
         self.assertTrue(prod_mod.CSRF_COOKIE_SECURE)
         self.assertTrue(prod_mod.SECURE_CONTENT_TYPE_NOSNIFF)
         self.assertEqual(prod_mod.X_FRAME_OPTIONS, "DENY")
+
+
+class SeedDemoCommandTests(TestCase):
+    def test_seed_demo_is_idempotent(self):
+        with tempfile.TemporaryDirectory() as tmp_media, override_settings(MEDIA_ROOT=tmp_media):
+            call_command('seed_demo')
+            self.assertEqual(User.objects.filter(username__in=['operator', 'admin', 'authority']).count(), 3)
+            self.assertEqual(Video.objects.count(), 1)
+            self.assertGreaterEqual(RiskEvent.objects.count(), 1)
+            self.assertGreaterEqual(Recommendation.objects.count(), 1)
+
+            # Running a second time must not duplicate demo videos or fail
+            call_command('seed_demo')
+            self.assertEqual(User.objects.filter(username__in=['operator', 'admin', 'authority']).count(), 3)
+            self.assertEqual(Video.objects.count(), 1)

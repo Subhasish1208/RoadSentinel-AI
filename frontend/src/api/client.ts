@@ -1,7 +1,31 @@
 import axios from 'axios';
 
+// Set VITE_API_BASE_URL to the deployed backend origin WITHOUT a trailing "/api"
+// (e.g. "https://<your-space>.hf.space"). The client appends "/api" automatically
+// because all request paths are relative to "/api" (e.g. "/auth/login/", "/videos/").
+const rawConfiguredUrl = ((import.meta as { env?: Record<string, string | undefined> }).env?.VITE_API_BASE_URL || '')
+  .trim()
+  .replace(/\/+$/, '');
+
+export const API_ORIGIN = rawConfiguredUrl.endsWith('/api')
+  ? rawConfiguredUrl.slice(0, -4)
+  : rawConfiguredUrl;
+
+const API_BASE_URL = API_ORIGIN ? `${API_ORIGIN}/api` : '/api';
+
+export const resolveMediaUrl = (url?: string | null): string | null => {
+  if (!url) return null;
+  if (/^https?:\/\//i.test(url) || url.startsWith('blob:') || url.startsWith('data:')) {
+    return url;
+  }
+  if (API_ORIGIN && url.startsWith('/')) {
+    return `${API_ORIGIN}${url}`;
+  }
+  return url;
+};
+
 const api = axios.create({
-  baseURL: '/api',
+  baseURL: API_BASE_URL,
   headers: {
     'Content-Type': 'application/json',
   },

@@ -1,6 +1,8 @@
+import importlib.util
 import os
 import sys
 from pathlib import Path
+from urllib.parse import urlparse
 from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -21,14 +23,25 @@ def _split_csv_env(name, default):
 
 
 _INSECURE_DEFAULT_SECRET_KEY = 'django-insecure-roadsentinel-secret-key-2026'
-DEBUG = os.environ.get('DEBUG', 'True').strip().lower() in ('1', 'true', 'yes')
-SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', '').strip() or _INSECURE_DEFAULT_SECRET_KEY
+_IS_CLOUD_PROD = bool(os.environ.get('RENDER') or os.environ.get('SPACE_ID'))
+_DEFAULT_DEBUG = 'False' if _IS_CLOUD_PROD else 'True'
+DEBUG = os.environ.get('DEBUG', _DEFAULT_DEBUG).strip().lower() in ('1', 'true', 'yes')
+SECRET_KEY = (
+    os.environ.get('DJANGO_SECRET_KEY', '').strip()
+    or os.environ.get('SECRET_KEY', '').strip()
+    or _INSECURE_DEFAULT_SECRET_KEY
+)
 if not DEBUG and SECRET_KEY == _INSECURE_DEFAULT_SECRET_KEY:
     raise ImproperlyConfigured(
         "DJANGO_SECRET_KEY must be set to a secure value when DEBUG is False."
     )
 
-ALLOWED_HOSTS = _split_csv_env('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1,testserver')
+_DEFAULT_HOSTS = 'localhost,127.0.0.1,.hf.space,.onrender.com,*' if _IS_CLOUD_PROD else 'localhost,127.0.0.1,testserver'
+_HOSTS_RAW = os.environ.get('ALLOWED_HOSTS') or os.environ.get('DJANGO_ALLOWED_HOSTS') or _DEFAULT_HOSTS
+ALLOWED_HOSTS = [item.strip() for item in _HOSTS_RAW.split(',') if item.strip()]
+for _extra_host in (os.environ.get('RENDER_EXTERNAL_HOSTNAME'), os.environ.get('SPACE_HOST')):
+    if _extra_host and _extra_host.strip() and _extra_host.strip() not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(_extra_host.strip())
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -56,9 +69,12 @@ INSTALLED_APPS = [
     'core',
 ]
 
+_HAS_WHITENOISE = importlib.util.find_spec('whitenoise') is not None
+
 MIDDLEWARE = [
     'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
+    *(['whitenoise.middleware.WhiteNoiseMiddleware'] if _HAS_WHITENOISE else []),
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -87,7 +103,8 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'roadsentinel_backend.wsgi.application'
 
-# Database Configuration with PostgreSQL default and SQLite fallback
+# Database Configuration: DATABASE_URL -> USE_POSTGRES -> SQLite fallback
+DATABASE_URL = os.environ.get('DATABASE_URL', '').strip()
 DB_NAME = os.environ.get('DATABASE_NAME', 'roadsentinel_db')
 DB_USER = os.environ.get('DATABASE_USER', 'roadsentinel_user')
 DB_PASS = os.environ.get('DATABASE_PASSWORD', 'roadsentinel_pass')
@@ -96,7 +113,40 @@ DB_PORT = os.environ.get('DATABASE_PORT', '5432')
 
 USE_POSTGRES = os.environ.get('USE_POSTGRES', 'False') == 'True'
 
-if USE_POSTGRES:
+if DATABASE_URL:
+    try:
+        import dj_database_url  # type: ignore
+
+        DATABASES = {
+            'default': dj_database_url.parse(
+                DATABASE_URL,
+                conn_max_age=600,
+                ssl_require=DATABASE_URL.startswith(('postgres://', 'postgresql://')),
+            )
+        }
+    except ImportError:
+        parsed = urlparse(DATABASE_URL)
+        if parsed.scheme in ('postgres', 'postgresql'):
+            DATABASES = {
+                'default': {
+                    'ENGINE': 'django.db.backends.postgresql',
+                    'NAME': parsed.path.lstrip('/'),
+                    'USER': parsed.username or '',
+                    'PASSWORD': parsed.password or '',
+                    'HOST': parsed.hostname or 'localhost',
+                    'PORT': str(parsed.port or '5432'),
+                    'CONN_MAX_AGE': 600,
+                    'OPTIONS': {'sslmode': 'require'},
+                }
+            }
+        else:
+            DATABASES = {
+                'default': {
+                    'ENGINE': 'django.db.backends.sqlite3',
+                    'NAME': parsed.path or (BASE_DIR / 'db.sqlite3'),
+                }
+            }
+elif USE_POSTGRES:
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.postgresql',
@@ -131,9 +181,19 @@ USE_TZ = True
 
 STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
+if _HAS_WHITENOISE:
+    STORAGES = {
+        'default': {
+            'BACKEND': 'django.core.files.storage.FileSystemStorage',
+        },
+        'staticfiles': {
+            'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage',
+        },
+    }
 
 MEDIA_URL = '/media/'
 MEDIA_ROOT = PROJECT_ROOT / 'storage' / 'media'
+SERVE_MEDIA = os.environ.get('SERVE_MEDIA', 'True').strip().lower() in ('1', 'true', 'yes')
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
@@ -149,15 +209,25 @@ REST_FRAMEWORK = {
     'PAGE_SIZE': 50,
 }
 
-CORS_ALLOWED_ORIGINS = _split_csv_env(
-    'CORS_ALLOWED_ORIGINS',
-    'http://localhost:5173,http://127.0.0.1:5173',
+_DEFAULT_CORS = (
+    'https://roadsentinel-subhasish.vercel.app,http://localhost:5173,http://127.0.0.1:5173'
+    if _IS_CLOUD_PROD
+    else 'http://localhost:5173,http://127.0.0.1:5173'
 )
+CORS_ALLOWED_ORIGINS = _split_csv_env('CORS_ALLOWED_ORIGINS', _DEFAULT_CORS)
 CORS_ALLOW_CREDENTIALS = True
+
+_DEFAULT_CSRF = (
+    'https://roadsentinel-subhasish.vercel.app,http://localhost:5173,http://127.0.0.1:5173,https://*.hf.space,https://*.onrender.com'
+    if _IS_CLOUD_PROD
+    else 'https://roadsentinel-subhasish.vercel.app,http://localhost:5173,http://127.0.0.1:5173'
+)
+CSRF_TRUSTED_ORIGINS = _split_csv_env('CSRF_TRUSTED_ORIGINS', _DEFAULT_CSRF)
 
 if not DEBUG:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
     SECURE_CONTENT_TYPE_NOSNIFF = True
     X_FRAME_OPTIONS = 'DENY'
 
@@ -169,7 +239,12 @@ CELERY_ACCEPT_CONTENT = ['json']
 CELERY_TASK_SERIALIZER = 'json'
 CELERY_RESULT_SERIALIZER = 'json'
 CELERY_TIMEZONE = 'UTC'
-CELERY_TASK_ALWAYS_EAGER = os.environ.get('CELERY_ALWAYS_EAGER', 'False') == 'True'
+_EAGER_RAW = (
+    os.environ.get('CELERY_TASK_ALWAYS_EAGER')
+    or os.environ.get('CELERY_ALWAYS_EAGER')
+    or ('True' if _IS_CLOUD_PROD and not os.environ.get('REDIS_URL') else 'False')
+)
+CELERY_TASK_ALWAYS_EAGER = _EAGER_RAW.strip().lower() in ('1', 'true', 'yes')
 CELERY_TASK_EAGER_PROPAGATES = CELERY_TASK_ALWAYS_EAGER
 
 # ML Model Paths

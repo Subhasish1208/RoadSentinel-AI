@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import api from '../api/client';
+import api, { resolveMediaUrl } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import {
   ExternalSeekRequest,
@@ -361,15 +361,17 @@ export const VideoAnalysisPage: React.FC = () => {
   }
 
   // Preserve exact H.264 processed_video fallback logic & distinguish annotated vs raw URLs
-  const rawVideoUrl: string | null = video.file || null;
+  const rawVideoUrl: string | null = resolveMediaUrl(video.file || null);
+  const resolvedProcessedVideo = resolveMediaUrl(video.processed_video || null);
+  const resolvedProcessedUrl = resolveMediaUrl(video.processed_video_url || null);
   const processedCandidate: string | null =
-    video.processed_video ||
-    (video.processed_video_url &&
-    normalizeMediaPath(video.processed_video_url) !== normalizeMediaPath(rawVideoUrl)
-      ? video.processed_video_url
+    resolvedProcessedVideo ||
+    (resolvedProcessedUrl &&
+    normalizeMediaPath(resolvedProcessedUrl) !== normalizeMediaPath(rawVideoUrl)
+      ? resolvedProcessedUrl
       : null);
   const primaryVideoUrl: string | null =
-    processedCandidate || video.processed_video_url || rawVideoUrl || null;
+    processedCandidate || resolvedProcessedUrl || rawVideoUrl || null;
   const totalEventsCount = riskSummary?.risk_distribution?.total ?? totalApiEvents ?? riskEvents.length;
 
   return (

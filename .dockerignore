@@ -1,0 +1,38 @@
+# Python environments & caches
+venv/
+.venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Version control & archives
+.git/
+.gitignore
+*.zip
+*.tar.gz
+
+# Frontend (deployed separately on Vercel)
+frontend/
+frontend/node_modules/
+frontend/dist/
+
+# Local databases, logs & secrets
+.env
+.env.*
+!.env.example
+*.sqlite3
+backend/db.sqlite3
+*.log
+
+# Local media uploads, generated outputs & heavy training datasets
+media/
+storage/
+backend/media/
+backend/staticfiles/
+ml/outputs/
+ml/data/vehicle_detection/
+*.mp4
+*.avi
+*.mov
+*.mkv
