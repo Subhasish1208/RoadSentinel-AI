@@ -7,6 +7,7 @@ from accounts.serializers import UserSerializer, LoginSerializer
 User = get_user_model()
 
 class LoginView(views.APIView):
+    authentication_classes = []
     permission_classes = [permissions.AllowAny]
 
     def post(self, request):
@@ -18,10 +19,15 @@ class LoginView(views.APIView):
                 "details": serializer.errors
             }, status=status.HTTP_400_BAD_REQUEST)
 
-        username = serializer.validated_data['username']
+        identifier = serializer.validated_data['username'].strip()
         password = serializer.validated_data['password']
 
-        user = authenticate(username=username, password=password)
+        user = authenticate(username=identifier, password=password)
+        if not user and '@' in identifier:
+            candidate = User.objects.filter(email__iexact=identifier).first()
+            if candidate:
+                user = authenticate(username=candidate.username, password=password)
+
         if not user:
             return Response({
                 "error": "AUTHENTICATION_FAILED",

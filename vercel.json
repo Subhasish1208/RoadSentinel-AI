@@ -1,15 +1,31 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "cd frontend && npm ci --include=dev && npm run build",
+  "outputDirectory": "frontend/dist",
+  "functions": {
+    "api/index.py": {
+      "excludeFiles": "{frontend/**,ml/data/**,ml/models/**,ml/outputs/**,src/**,storage/**,docs/**,venv/**,.venv/**,**/__pycache__/**,**/tests.py}"
+    }
+  },
   "rewrites": [
     {
       "source": "/api/(.*)",
-      "destination": "/backend/roadsentinel_backend/wsgi.py"
+      "destination": "/api/index.py"
     },
     {
       "source": "/admin/(.*)",
-      "destination": "/backend/roadsentinel_backend/wsgi.py"
+      "destination": "/api/index.py"
     },
     {
-      "source": "/(.*)",
+      "source": "/admin",
+      "destination": "/api/index.py"
+    },
+    {
+      "source": "/static/(.*)",
+      "destination": "/api/index.py"
+    },
+    {
+      "source": "/((?!api/|admin/|static/).*)",
       "destination": "/index.html"
     }
   ]

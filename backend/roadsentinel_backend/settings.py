@@ -22,26 +22,49 @@ def _split_csv_env(name, default):
     return [item.strip() for item in raw.split(',') if item.strip()]
 
 
+def _normalize_host(value):
+    if not value:
+        return ''
+    host = value.strip()
+    if '://' in host:
+        host = urlparse(host).netloc or host
+    return host.split('/')[0].strip()
+
+
 _INSECURE_DEFAULT_SECRET_KEY = 'django-insecure-roadsentinel-secret-key-2026'
 _IS_CLOUD_PROD = bool(os.environ.get('RENDER') or os.environ.get('SPACE_ID'))
-_DEFAULT_DEBUG = 'False' if _IS_CLOUD_PROD else 'True'
-DEBUG = os.environ.get('DEBUG', _DEFAULT_DEBUG).strip().lower() in ('1', 'true', 'yes')
+_IS_VERCEL = bool(os.environ.get('VERCEL') or os.environ.get('VERCEL_ENV') or os.environ.get('VERCEL_URL'))
 SECRET_KEY = (
     os.environ.get('DJANGO_SECRET_KEY', '').strip()
     or os.environ.get('SECRET_KEY', '').strip()
     or _INSECURE_DEFAULT_SECRET_KEY
 )
+_DEFAULT_DEBUG = 'False' if (_IS_CLOUD_PROD or (_IS_VERCEL and SECRET_KEY != _INSECURE_DEFAULT_SECRET_KEY)) else 'True'
+DEBUG = os.environ.get('DEBUG', _DEFAULT_DEBUG).strip().lower() in ('1', 'true', 'yes')
 if not DEBUG and SECRET_KEY == _INSECURE_DEFAULT_SECRET_KEY:
     raise ImproperlyConfigured(
         "DJANGO_SECRET_KEY must be set to a secure value when DEBUG is False."
     )
 
-_DEFAULT_HOSTS = 'localhost,127.0.0.1,.hf.space,.onrender.com,*' if _IS_CLOUD_PROD else 'localhost,127.0.0.1,testserver'
+_DEFAULT_HOSTS = (
+    'localhost,127.0.0.1,.hf.space,.onrender.com,.vercel.app,*'
+    if _IS_CLOUD_PROD
+    else 'localhost,127.0.0.1,.vercel.app' if _IS_VERCEL else 'localhost,127.0.0.1,testserver'
+)
 _HOSTS_RAW = os.environ.get('ALLOWED_HOSTS') or os.environ.get('DJANGO_ALLOWED_HOSTS') or _DEFAULT_HOSTS
 ALLOWED_HOSTS = [item.strip() for item in _HOSTS_RAW.split(',') if item.strip()]
-for _extra_host in (os.environ.get('RENDER_EXTERNAL_HOSTNAME'), os.environ.get('SPACE_HOST')):
-    if _extra_host and _extra_host.strip() and _extra_host.strip() not in ALLOWED_HOSTS:
-        ALLOWED_HOSTS.append(_extra_host.strip())
+for _extra_host in (
+    os.environ.get('RENDER_EXTERNAL_HOSTNAME'),
+    os.environ.get('SPACE_HOST'),
+    os.environ.get('VERCEL_URL'),
+    os.environ.get('VERCEL_BRANCH_URL'),
+    os.environ.get('VERCEL_PROJECT_PRODUCTION_URL'),
+):
+    _clean_host = _normalize_host(_extra_host)
+    if _clean_host and _clean_host not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(_clean_host)
+if _IS_VERCEL and '.vercel.app' not in ALLOWED_HOSTS and '*' not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append('.vercel.app')
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -104,7 +127,7 @@ TEMPLATES = [
 WSGI_APPLICATION = 'roadsentinel_backend.wsgi.application'
 
 # Database Configuration: DATABASE_URL -> USE_POSTGRES -> SQLite fallback
-DATABASE_URL = os.environ.get('DATABASE_URL', '').strip()
+DATABASE_URL = os.environ.get('DATABASE_URL', '').strip().strip('"').strip("'")
 DB_NAME = os.environ.get('DATABASE_NAME', 'roadsentinel_db')
 DB_USER = os.environ.get('DATABASE_USER', 'roadsentinel_user')
 DB_PASS = os.environ.get('DATABASE_PASSWORD', 'roadsentinel_pass')
@@ -112,18 +135,19 @@ DB_HOST = os.environ.get('DATABASE_HOST', 'localhost')
 DB_PORT = os.environ.get('DATABASE_PORT', '5432')
 
 USE_POSTGRES = os.environ.get('USE_POSTGRES', 'False') == 'True'
+_DB_CONN_MAX_AGE = 0 if _IS_VERCEL else 600
 
 if DATABASE_URL:
     try:
         import dj_database_url  # type: ignore
 
-        DATABASES = {
-            'default': dj_database_url.parse(
-                DATABASE_URL,
-                conn_max_age=600,
-                ssl_require=DATABASE_URL.startswith(('postgres://', 'postgresql://')),
-            )
-        }
+        _db_config = dj_database_url.parse(
+            DATABASE_URL,
+            conn_max_age=_DB_CONN_MAX_AGE,
+            ssl_require=DATABASE_URL.startswith(('postgres://', 'postgresql://')),
+        )
+        _db_config['CONN_HEALTH_CHECKS'] = True
+        DATABASES = {'default': _db_config}
     except ImportError:
         parsed = urlparse(DATABASE_URL)
         if parsed.scheme in ('postgres', 'postgresql'):
@@ -135,7 +159,8 @@ if DATABASE_URL:
                     'PASSWORD': parsed.password or '',
                     'HOST': parsed.hostname or 'localhost',
                     'PORT': str(parsed.port or '5432'),
-                    'CONN_MAX_AGE': 600,
+                    'CONN_MAX_AGE': _DB_CONN_MAX_AGE,
+                    'CONN_HEALTH_CHECKS': True,
                     'OPTIONS': {'sslmode': 'require'},
                 }
             }
@@ -190,9 +215,16 @@ if _HAS_WHITENOISE:
             'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage',
         },
     }
+    if _IS_VERCEL:
+        WHITENOISE_USE_FINDERS = True
 
 MEDIA_URL = '/media/'
-MEDIA_ROOT = PROJECT_ROOT / 'storage' / 'media'
+_MEDIA_ROOT_ENV = os.environ.get('MEDIA_ROOT', '').strip()
+MEDIA_ROOT = (
+    Path(_MEDIA_ROOT_ENV)
+    if _MEDIA_ROOT_ENV
+    else (Path('/tmp/roadsentinel/media') if _IS_VERCEL else (PROJECT_ROOT / 'storage' / 'media'))
+)
 SERVE_MEDIA = os.environ.get('SERVE_MEDIA', 'True').strip().lower() in ('1', 'true', 'yes')
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
@@ -211,23 +243,34 @@ REST_FRAMEWORK = {
 
 _DEFAULT_CORS = (
     'https://roadsentinel-subhasish.vercel.app,http://localhost:5173,http://127.0.0.1:5173'
-    if _IS_CLOUD_PROD
+    if (_IS_CLOUD_PROD or _IS_VERCEL)
     else 'http://localhost:5173,http://127.0.0.1:5173'
 )
 CORS_ALLOWED_ORIGINS = _split_csv_env('CORS_ALLOWED_ORIGINS', _DEFAULT_CORS)
 CORS_ALLOW_CREDENTIALS = True
 
 _DEFAULT_CSRF = (
-    'https://roadsentinel-subhasish.vercel.app,http://localhost:5173,http://127.0.0.1:5173,https://*.hf.space,https://*.onrender.com'
-    if _IS_CLOUD_PROD
+    'https://roadsentinel-subhasish.vercel.app,https://*.vercel.app,http://localhost:5173,http://127.0.0.1:5173,https://*.hf.space,https://*.onrender.com'
+    if (_IS_CLOUD_PROD or _IS_VERCEL)
     else 'https://roadsentinel-subhasish.vercel.app,http://localhost:5173,http://127.0.0.1:5173'
 )
 CSRF_TRUSTED_ORIGINS = _split_csv_env('CSRF_TRUSTED_ORIGINS', _DEFAULT_CSRF)
+for _vercel_host_env in ('VERCEL_URL', 'VERCEL_BRANCH_URL', 'VERCEL_PROJECT_PRODUCTION_URL'):
+    _clean_vercel_host = _normalize_host(os.environ.get(_vercel_host_env))
+    if _clean_vercel_host:
+        _vercel_origin = f'https://{_clean_vercel_host}'
+        if _vercel_origin not in CORS_ALLOWED_ORIGINS:
+            CORS_ALLOWED_ORIGINS.append(_vercel_origin)
+        if _vercel_origin not in CSRF_TRUSTED_ORIGINS:
+            CSRF_TRUSTED_ORIGINS.append(_vercel_origin)
+
+if not DEBUG or _IS_CLOUD_PROD or _IS_VERCEL:
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    USE_X_FORWARDED_HOST = True
 
 if not DEBUG:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
-    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
     SECURE_CONTENT_TYPE_NOSNIFF = True
     X_FRAME_OPTIONS = 'DENY'
 
@@ -242,7 +285,7 @@ CELERY_TIMEZONE = 'UTC'
 _EAGER_RAW = (
     os.environ.get('CELERY_TASK_ALWAYS_EAGER')
     or os.environ.get('CELERY_ALWAYS_EAGER')
-    or ('True' if _IS_CLOUD_PROD and not os.environ.get('REDIS_URL') else 'False')
+    or ('True' if (_IS_CLOUD_PROD or _IS_VERCEL) and not os.environ.get('REDIS_URL') else 'False')
 )
 CELERY_TASK_ALWAYS_EAGER = _EAGER_RAW.strip().lower() in ('1', 'true', 'yes')
 CELERY_TASK_EAGER_PROPAGATES = CELERY_TASK_ALWAYS_EAGER

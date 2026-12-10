@@ -6,7 +6,6 @@ import time
 import logging
 import tempfile
 import traceback
-import pandas as pd
 from pathlib import Path
 from django.core.files import File
 from django.utils import timezone
@@ -30,12 +29,32 @@ sys.path.insert(0, str(BASE_DIR / "ml" / "src" / "pipeline"))
 sys.path.insert(0, str(BASE_DIR / "ml" / "src" / "risk"))
 
 import config as cfg
-from run_roadsentinel import RoadSentinelPipeline
-from run_hybrid import run_hybrid_pipeline
-from hybrid_risk_engine import normalize_ml_label
 from recommendation_evidence import EvidenceAggregator
 from recommendation_rules import RecommendationRuleEngine
 from ai_recommendation_service import RecommendationAIProvider
+
+# Lazy-loaded heavy ML pipeline entrypoints (populated on demand; patchable in tests)
+RoadSentinelPipeline = None
+run_hybrid_pipeline = None
+
+
+def _normalize_ml_label(label):
+    """Normalize ML risk labels (SAFE/MEDIUM_RISK/HIGH_RISK) to LOW/MEDIUM/HIGH."""
+    try:
+        from hybrid_risk_engine import normalize_ml_label as _engine_normalize
+        return _engine_normalize(label)
+    except ImportError:
+        if label is None:
+            return "LOW"
+        key = str(label).strip().upper()
+        return {
+            "SAFE": "LOW",
+            "LOW": "LOW",
+            "MEDIUM_RISK": "MEDIUM",
+            "MEDIUM": "MEDIUM",
+            "HIGH_RISK": "HIGH",
+            "HIGH": "HIGH",
+        }.get(key, key)
 
 logger = logging.getLogger(__name__)
 
@@ -188,7 +207,10 @@ def run_pipeline_for_job(job_id, celery_task=None):
 
         # Execute existing frozen ML pipeline using absolute path and progress_callback
         abs_video_path_str = str(video_file_path)
-        pipeline_obj = RoadSentinelPipeline(
+        pipeline_cls = RoadSentinelPipeline
+        if pipeline_cls is None:
+            from run_roadsentinel import RoadSentinelPipeline as pipeline_cls
+        pipeline_obj = pipeline_cls(
             input_video_rel=abs_video_path_str,
             progress_callback=on_frame_progress
         )
@@ -216,7 +238,10 @@ def run_pipeline_for_job(job_id, celery_task=None):
         log_job_event(job.id, video.id, "Stage ML_PREDICTION started (XGBoost Classifier)")
 
         # Execute hybrid ML prediction
-        run_hybrid_pipeline(
+        hybrid_fn = run_hybrid_pipeline
+        if hybrid_fn is None:
+            from run_hybrid import run_hybrid_pipeline as hybrid_fn
+        hybrid_fn(
             video_input=abs_video_path_str,
             run_dir=latest_run_dir,
             render_video=False,
@@ -462,7 +487,7 @@ def ingest_pipeline_outputs(video, run_dir):
 
                     raw_rule_level = str(r.get("risk_level") or "LOW").strip().upper()
                     raw_final = str(r.get("final_risk") or "").strip().upper()
-                    effective_level = normalize_ml_label(raw_final) if raw_final else normalize_ml_label(raw_rule_level)
+                    effective_level = _normalize_ml_label(raw_final) if raw_final else _normalize_ml_label(raw_rule_level)
 
                     raw_ml_pred = r.get("ml_prediction")
                     ml_pred = str(raw_ml_pred).strip() if raw_ml_pred not in (None, "") else None

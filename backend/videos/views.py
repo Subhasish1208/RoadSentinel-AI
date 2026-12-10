@@ -1,5 +1,4 @@
 import os
-import cv2
 from rest_framework import status, viewsets, permissions
 from rest_framework.response import Response
 from rest_framework.parsers import MultiPartParser, FormParser
@@ -8,7 +7,6 @@ from videos.models import Video, VideoStatus
 from videos.serializers import VideoSerializer
 from accounts.permissions import IsTrafficOperator
 from processing.models import ProcessingJob, JobStatus, JobStage
-from processing.tasks import process_video_pipeline
 
 class VideoViewSet(viewsets.ModelViewSet):
     serializer_class = VideoSerializer
@@ -69,6 +67,8 @@ class VideoViewSet(viewsets.ModelViewSet):
         )
 
         # Queue async processing via Celery (or run task)
+        from processing.tasks import process_video_pipeline
+
         if getattr(settings, 'CELERY_TASK_ALWAYS_EAGER', False):
             process_video_pipeline(job.id)
         else:

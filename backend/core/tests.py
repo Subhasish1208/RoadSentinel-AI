@@ -216,6 +216,106 @@ class ProductionSettingsTests(SimpleTestCase):
         self.assertTrue(prod_mod.SECURE_CONTENT_TYPE_NOSNIFF)
         self.assertEqual(prod_mod.X_FRAME_OPTIONS, "DENY")
 
+    def test_vercel_env_configuration(self):
+        vercel_mod = _load_settings_with_env(
+            {
+                "VERCEL": "1",
+                "VERCEL_URL": "roadsentinel-preview.vercel.app",
+                "DJANGO_ALLOWED_HOSTS": ".vercel.app",
+                "DATABASE_URL": '"postgresql://user:pass@ep-demo.aws.neon.tech/neondb?sslmode=require"',
+            },
+            remove_keys=("DEBUG", "DJANGO_SECRET_KEY", "SECRET_KEY", "REDIS_URL", "MEDIA_ROOT"),
+        )
+        self.assertTrue(vercel_mod.DEBUG)
+        self.assertIn(".vercel.app", vercel_mod.ALLOWED_HOSTS)
+        self.assertIn("roadsentinel-preview.vercel.app", vercel_mod.ALLOWED_HOSTS)
+        self.assertIn("https://*.vercel.app", vercel_mod.CSRF_TRUSTED_ORIGINS)
+        self.assertIn("https://roadsentinel-preview.vercel.app", vercel_mod.CSRF_TRUSTED_ORIGINS)
+        self.assertEqual(vercel_mod.DATABASES["default"]["ENGINE"], "django.db.backends.postgresql")
+        self.assertEqual(vercel_mod.DATABASES["default"]["CONN_MAX_AGE"], 0)
+        self.assertTrue(vercel_mod.DATABASES["default"]["CONN_HEALTH_CHECKS"])
+        self.assertTrue(vercel_mod.CELERY_TASK_ALWAYS_EAGER)
+        self.assertEqual(vercel_mod.SECURE_PROXY_SSL_HEADER, ("HTTP_X_FORWARDED_PROTO", "https"))
+        self.assertEqual(vercel_mod.MEDIA_ROOT, Path("/tmp/roadsentinel/media"))
+
+        vercel_prod_mod = _load_settings_with_env(
+            {
+                "VERCEL": "1",
+                "DJANGO_SECRET_KEY": "vercel-strong-random-key-for-testing",
+            },
+            remove_keys=("DEBUG",),
+        )
+        self.assertFalse(vercel_prod_mod.DEBUG)
+
+
+class VercelWsgiAndLoginTests(TestCase):
+    def setUp(self):
+        self.client = APIClient(enforce_csrf_checks=True)
+        self.user = User.objects.create_user(
+            username="operator",
+            email="operator@roadsentinel.ai",
+            password="operator123",
+            role=UserRole.TRAFFIC_OPERATOR,
+        )
+
+    def test_api_index_exposes_wsgi_callables(self):
+        api_index_path = BASE_DIR / "api" / "index.py"
+        spec = importlib.util.spec_from_file_location("_test_vercel_api_index", api_index_path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        self.assertTrue(callable(mod.application))
+        self.assertIs(mod.app, mod.application)
+
+    def test_urls_import_without_heavy_ml_packages(self):
+        blocked = {
+            "cv2": None,
+            "pandas": None,
+            "ultralytics": None,
+            "torch": None,
+            "xgboost": None,
+        }
+        target_modules = ("videos.views", "processing.tasks", "processing.services.pipeline_service")
+        saved = {name: sys.modules.get(name) for name in target_modules}
+        try:
+            with patch.dict(sys.modules, blocked):
+                for mod_name in target_modules:
+                    sys.modules.pop(mod_name, None)
+                import videos.views  # noqa: F401
+                import processing.tasks  # noqa: F401
+                import processing.services.pipeline_service  # noqa: F401
+        finally:
+            for mod_name, orig_mod in saved.items():
+                if orig_mod is not None:
+                    sys.modules[mod_name] = orig_mod
+
+    def test_login_with_username_and_email_and_stale_session_cookie(self):
+        # Simulate browser holding an old sessionid cookie (CSRF checks active)
+        self.client.cookies["sessionid"] = "stale-session-cookie"
+
+        res = self.client.post(
+            "/api/auth/login/",
+            {"username": "operator", "password": "operator123"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertIn("token", res.data)
+        self.assertEqual(res.data["user"]["username"], "operator")
+
+        email_res = self.client.post(
+            "/api/auth/login/",
+            {"username": "operator@roadsentinel.ai", "password": "operator123"},
+            format="json",
+        )
+        self.assertEqual(email_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(email_res.data["token"], res.data["token"])
+
+        bad_res = self.client.post(
+            "/api/auth/login/",
+            {"username": "operator", "password": "wrong-password"},
+            format="json",
+        )
+        self.assertEqual(bad_res.status_code, status.HTTP_401_UNAUTHORIZED)
+
 
 class SeedDemoCommandTests(TestCase):
     def test_seed_demo_is_idempotent(self):
