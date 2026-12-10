@@ -1,0 +1,16 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "/backend/roadsentinel_backend/wsgi.py"
+    },
+    {
+      "source": "/admin/(.*)",
+      "destination": "/backend/roadsentinel_backend/wsgi.py"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}
