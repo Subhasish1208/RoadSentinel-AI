@@ -400,14 +400,16 @@ def ingest_pipeline_outputs(video, run_dir):
 
             Detection.objects.bulk_create(detections_to_create, batch_size=1000)
 
+            tracks_to_create = []
             for t_id, info in tracks_info.items():
                 dur = max(0.0, info["timestamps"][-1] - info["timestamps"][0])
-                trk = Track.objects.create(
+                tracks_to_create.append(Track(
                     video=video, track_id=t_id, class_id=info["class_id"],
                     class_name=info["class_name"], start_frame=info["start_frame"],
                     end_frame=info["end_frame"], duration=dur, movement_state=MovementState.MOVING
-                )
-                track_map[t_id] = trk
+                ))
+            for trk in Track.objects.bulk_create(tracks_to_create, batch_size=1000):
+                track_map[trk.track_id] = trk
 
         # 2. Ingest Trajectories
         if trajectories_csv.exists():
@@ -468,6 +470,7 @@ def ingest_pipeline_outputs(video, run_dir):
         # 4. Ingest Risk Events
         db_risk_events = []
         raw_risk_records = []
+        risk_events_to_create = []
         if risk_csv.exists():
             with open(risk_csv, newline="") as f:
                 reader = csv.DictReader(f)
@@ -503,16 +506,20 @@ def ingest_pipeline_outputs(video, run_dir):
 
                     reason_val = r.get("risk_reasons") or r.get("risk_reason") or "Proximity warning"
                     raw_record = dict(r)
+                    raw_record["event_id"] = e_id
                     raw_record["risk_level"] = effective_level
                     raw_risk_records.append(raw_record)
 
-                    ev = RiskEvent.objects.create(
+                    risk_events_to_create.append(RiskEvent(
                         video=video,
                         event_id=e_id,
                         start_time=s_time,
                         end_time=e_time,
                         vehicles=v_list,
-                        vehicle_classes=["car"],
+                        vehicle_classes=[
+                            str(r.get("v1_class") or "car").strip() or "car",
+                            str(r.get("v2_class") or "car").strip() or "car",
+                        ] if (r.get("v1_class") or r.get("v2_class")) else ["car"],
                         risk_level=effective_level,
                         risk_score=r_score,
                         ttc=ttc_v,
@@ -523,8 +530,10 @@ def ingest_pipeline_outputs(video, run_dir):
                         ml_confidence=ml_conf,
                         final_risk=effective_level,
                         decision_source=decision_source,
-                    )
-                    db_risk_events.append(ev)
+                    ))
+
+            if risk_events_to_create:
+                db_risk_events = RiskEvent.objects.bulk_create(risk_events_to_create, batch_size=1000)
 
         # 5. Scene & Area Risk Summary Aggregator
         aggregator = EvidenceAggregator(raw_risk_records)

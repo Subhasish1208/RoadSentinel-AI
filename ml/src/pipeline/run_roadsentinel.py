@@ -572,9 +572,20 @@ class RoadSentinelPipeline:
         summary = {
             "total_feature_rows": len(feature_rows),
             "valid_ttc_rows": len(ttcs),
-            "distance_stats": {"min": round(min(dists), 2), "mean": round(sum(dists)/len(dists), 2)},
-            "speed_stats": {"min": round(min(spds), 2), "max": round(max(spds), 2), "mean": round(sum(spds)/len(spds), 2)},
-            "accel_stats": {"min": round(min(accs), 2), "max": round(max(accs), 2), "mean": round(sum(accs)/len(accs), 2)},
+            "distance_stats": {
+                "min": round(min(dists), 2) if dists else None,
+                "mean": round(sum(dists)/len(dists), 2) if dists else None,
+            },
+            "speed_stats": {
+                "min": round(min(spds), 2) if spds else None,
+                "max": round(max(spds), 2) if spds else None,
+                "mean": round(sum(spds)/len(spds), 2) if spds else None,
+            },
+            "accel_stats": {
+                "min": round(min(accs), 2) if accs else None,
+                "max": round(max(accs), 2) if accs else None,
+                "mean": round(sum(accs)/len(accs), 2) if accs else None,
+            },
             "ttc_stats": {"min": round(min(ttcs), 2) if ttcs else None, "mean": round(sum(ttcs)/len(ttcs), 2) if ttcs else None},
         }
         with open(self.paths["feat_summary"], "w") as fh:
@@ -850,9 +861,9 @@ class RoadSentinelPipeline:
             "-" * W,
             "RISK ANALYSIS",
             "-" * W,
-            f"LOW Interactions   : {low_count:>5}  ({low_count/len(self.scored_rows)*100:5.1f}%)",
-            f"MEDIUM Interactions: {med_count:>5}  ({med_count/len(self.scored_rows)*100:5.1f}%)",
-            f"HIGH Interactions  : {high_count:>5}  ({high_count/len(self.scored_rows)*100:5.1f}%)",
+            f"LOW Interactions   : {low_count:>5}  ({(low_count/len(self.scored_rows)*100 if self.scored_rows else 0.0):5.1f}%)",
+            f"MEDIUM Interactions: {med_count:>5}  ({(med_count/len(self.scored_rows)*100 if self.scored_rows else 0.0):5.1f}%)",
+            f"HIGH Interactions  : {high_count:>5}  ({(high_count/len(self.scored_rows)*100 if self.scored_rows else 0.0):5.1f}%)",
             f"Total Risk Events  : {len(self.risk_events)} (HIGH: {len(high_evts)}, MEDIUM: {len(med_evts)})",
             "",
             "-" * W,
@@ -1020,12 +1031,14 @@ class RoadSentinelPipeline:
         print(f" Valid Moving Tracks : {len(self.valid_moving_tids)}")
         print(f" Feature Rows        : {len(self.feature_rows):,}")
         print()
-        print(f" LOW Interactions    : {low_count:>5}  ({low_count/len(self.scored_rows)*100:5.1f}%)")
-        print(f" MEDIUM Interactions : {med_count:>5}  ({med_count/len(self.scored_rows)*100:5.1f}%)")
-        print(f" HIGH Interactions   : {high_count:>5}  ({high_count/len(self.scored_rows)*100:5.1f}%)")
+        n_scored = len(self.scored_rows)
+        highest_risk_val = max(sf(r['risk_score']) for r in self.scored_rows) if self.scored_rows else 0.0
+        print(f" LOW Interactions    : {low_count:>5}  ({(low_count/n_scored*100 if n_scored else 0.0):5.1f}%)")
+        print(f" MEDIUM Interactions : {med_count:>5}  ({(med_count/n_scored*100 if n_scored else 0.0):5.1f}%)")
+        print(f" HIGH Interactions   : {high_count:>5}  ({(high_count/n_scored*100 if n_scored else 0.0):5.1f}%)")
         print(f" Total Risk Events   : {len(self.risk_events)} (HIGH: {len(high_evts)})")
         print()
-        print(f" Highest Risk Score  : {max(sf(r['risk_score']) for r in self.scored_rows):.4f}")
+        print(f" Highest Risk Score  : {highest_risk_val:.4f}")
         print(f" Lowest Valid TTC    : {min(ttcs):.3f}s" if ttcs else " Lowest Valid TTC    : n/a")
         print()
 

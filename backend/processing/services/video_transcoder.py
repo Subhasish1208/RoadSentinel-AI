@@ -15,7 +15,7 @@ def get_ffmpeg_executable():
         raise RuntimeError("No ffmpeg executable found on PATH or via imageio_ffmpeg.") from exc
 
 
-def transcode_to_h264(input_path, output_path=None):
+def transcode_to_h264(input_path, output_path=None, crf=None, max_width=None):
     """Transcode an OpenCV-generated MP4 to browser-compatible H.264 MP4."""
     src = Path(input_path)
     if not src.exists():
@@ -33,7 +33,15 @@ def transcode_to_h264(input_path, output_path=None):
         ffmpeg_exe,
         "-y",
         "-i", str(src),
+    ]
+    if max_width is not None:
+        cmd += ["-vf", f"scale='min({int(max_width)},iw)':-2"]
+    cmd += [
         "-c:v", "libx264",
+    ]
+    if crf is not None:
+        cmd += ["-crf", str(int(crf))]
+    cmd += [
         "-pix_fmt", "yuv420p",
         "-movflags", "+faststart",
         str(dst),

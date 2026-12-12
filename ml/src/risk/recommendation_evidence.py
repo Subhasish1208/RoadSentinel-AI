@@ -49,7 +49,27 @@ class EvidenceAggregator:
             )[0]
 
         # 2. OVERALL TRAFFIC AREA RISK SCORE = ARITHMETIC MEAN OF 4 ZONE SCORES
-        overall_risk_score = (zone_a_score + zone_b_score + zone_c_score + zone_d_score) / 4.0
+        # When pixel coordinates are unavailable, derive a proportional corridor score from risk events.
+        scores = [parse_float(e.get("risk_score")) for e in self.risk_events]
+        max_risk_score = max(scores) if scores else 0.0
+        avg_risk_score = sum(scores) / len(scores) if scores else 0.0
+
+        if has_spatial_coordinates:
+            overall_risk_score = (zone_a_score + zone_b_score + zone_c_score + zone_d_score) / 4.0
+        elif total_events > 0:
+            high_ratio = len(high_events) / total_events
+            med_ratio = len(med_events) / total_events
+            high_bonus = 15.0 if len(high_events) >= 3 else (7.5 if len(high_events) >= 1 else 0.0)
+            overall_risk_score = min(
+                100.0,
+                (max_risk_score * 45.0)
+                + (avg_risk_score * 25.0)
+                + (high_ratio * 35.0)
+                + (med_ratio * 15.0)
+                + high_bonus,
+            )
+        else:
+            overall_risk_score = 0.0
         overall_risk_score = round(overall_risk_score, 2)
 
         # 3. OVERALL RISK LEVEL THRESHOLDS
@@ -75,9 +95,16 @@ class EvidenceAggregator:
         spd_vals = [v for v in spd_vals if v is not None]
         max_closing_spd = max(spd_vals) if spd_vals else 0.0
 
-        scores = [parse_float(e.get("risk_score")) for e in self.risk_events]
-        max_risk_score = max(scores) if scores else 0.0
-        avg_risk_score = sum(scores) / len(scores) if scores else 0.0
+        high_event_ids = []
+        for e in high_events:
+            eid = parse_nullable_float(e.get("event_id"))
+            if eid is not None:
+                high_event_ids.append(int(eid))
+        med_event_ids = []
+        for e in med_events:
+            eid = parse_nullable_float(e.get("event_id"))
+            if eid is not None:
+                med_event_ids.append(int(eid))
 
         # Dominant risk patterns
         dominant_patterns = []
@@ -112,6 +139,8 @@ class EvidenceAggregator:
             "zones_data": zones_data,
             "has_spatial_coordinates": has_spatial_coordinates,
             "highest_risk_zone": highest_risk_zone,
+            "high_event_ids": high_event_ids,
+            "med_event_ids": med_event_ids,
         }
 
     def _compute_risk_zones(self):

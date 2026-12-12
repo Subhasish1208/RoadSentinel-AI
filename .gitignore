@@ -21,6 +21,7 @@ env/
 
 # Videos
 *.mp4
+!frontend/public/demo-videos/*.mp4
 *.avi
 *.mov
 *.mkv

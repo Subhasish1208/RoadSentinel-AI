@@ -1,13 +1,29 @@
 import os
+from django.core.exceptions import SuspiciousFileOperation
 from rest_framework import serializers
 from videos.models import Video
+
+
+def _normalize_demo_video_path(field_file):
+    if not field_file or not field_file.name:
+        return None
+    normalized = str(field_file.name).strip().replace('\\', '/')
+    if normalized.startswith('/demo-videos/'):
+        return normalized
+    if normalized.startswith('demo-videos/'):
+        return f'/{normalized}'
+    return None
 
 
 def _field_file_exists(field_file):
     if not field_file or not field_file.name:
         return False
+    if _normalize_demo_video_path(field_file):
+        return True
     try:
         return os.path.exists(field_file.path)
+    except SuspiciousFileOperation:
+        return False
     except (ValueError, NotImplementedError):
         return field_file.storage.exists(field_file.name)
 
@@ -33,12 +49,26 @@ class VideoSerializer(serializers.ModelSerializer):
         latest_job = obj.jobs.first()
         return latest_job.id if latest_job else None
 
-    def get_processed_video_url(self, obj):
-        if _field_file_exists(obj.processed_video):
-            return obj.processed_video.url
-        if _field_file_exists(obj.file):
-            return obj.file.url
+    def _resolve_field_url(self, field_file):
+        demo_path = _normalize_demo_video_path(field_file)
+        if demo_path:
+            return demo_path
+        if _field_file_exists(field_file):
+            return field_file.url
         return None
+
+    def get_processed_video_url(self, obj):
+        return self._resolve_field_url(obj.processed_video) or self._resolve_field_url(obj.file)
 
     def get_video_available(self, obj):
         return self.get_processed_video_url(obj) is not None
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        demo_processed = _normalize_demo_video_path(instance.processed_video)
+        if demo_processed:
+            data['processed_video'] = demo_processed
+        demo_file = _normalize_demo_video_path(instance.file)
+        if demo_file:
+            data['file'] = demo_file
+        return data

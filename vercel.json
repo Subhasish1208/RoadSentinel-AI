@@ -25,7 +25,7 @@
       "destination": "/api/index.py"
     },
     {
-      "source": "/((?!api/|admin/|static/).*)",
+      "source": "/((?!api/|admin/|static/|demo-videos/).*)",
       "destination": "/index.html"
     }
   ]

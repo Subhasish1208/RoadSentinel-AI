@@ -18,6 +18,9 @@ export const resolveMediaUrl = (url?: string | null): string | null => {
   if (/^https?:\/\//i.test(url) || url.startsWith('blob:') || url.startsWith('data:')) {
     return url;
   }
+  if (url.startsWith('/demo-videos/')) {
+    return url;
+  }
   if (API_ORIGIN && url.startsWith('/')) {
     return `${API_ORIGIN}${url}`;
   }

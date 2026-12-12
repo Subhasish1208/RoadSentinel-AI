@@ -72,6 +72,29 @@ class VideoSerializerTests(TestCase):
         self.assertFalse(data['video_available'])
         self.assertIsNone(data['processed_video_url'])
 
+    def test_returns_static_demo_video_path_directly(self):
+        video = Video.objects.create(
+            user=self.user,
+            filename='clip-03.mp4',
+            status=VideoStatus.COMPLETED,
+        )
+        video.processed_video.name = '/demo-videos/clip-03.mp4'
+        video.save()
+
+        data = VideoSerializer(video).data
+        self.assertTrue(data['video_available'])
+        self.assertEqual(data['processed_video'], '/demo-videos/clip-03.mp4')
+        self.assertEqual(data['processed_video_url'], '/demo-videos/clip-03.mp4')
+        self.assertIsNone(data['file'])
+
+        # Also normalize demo-videos/... without leading slash
+        video.processed_video.name = 'demo-videos/clip-03.mp4'
+        video.save()
+        data_no_slash = VideoSerializer(video).data
+        self.assertTrue(data_no_slash['video_available'])
+        self.assertEqual(data_no_slash['processed_video'], '/demo-videos/clip-03.mp4')
+        self.assertEqual(data_no_slash['processed_video_url'], '/demo-videos/clip-03.mp4')
+
 
 class VideoViewSetRBACAndValidationTests(TestCase):
     def setUp(self):
